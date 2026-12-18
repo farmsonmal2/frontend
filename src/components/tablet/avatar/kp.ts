@@ -1,0 +1,73 @@
+// .kp.json 읽기, 프레임 보간, 파일 이어 붙이기
+import type { KpFrame } from '../../../types/contract'
+
+export interface KpRecording {
+  format: 'sonmal-kp'
+  version: 1
+  kind: 'word' | 'sentence'
+  glosses: string[]
+  fps: number
+  frames: KpFrame[]
+}
+
+export const BRIDGE_SEC = 0.2 // 파일 사이 이음 시간
+
+export async function loadRecording(url: string): Promise<KpRecording> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+  const data = (await res.json()) as KpRecording
+  if (data.format !== 'sonmal-kp' || data.version !== 1 || !data.frames?.length) {
+    throw new Error(`${url}: sonmal-kp v1 파일이 아니에요`)
+  }
+  return data
+}
+
+function lerpArray(a: number[] | undefined, b: number[] | undefined, t: number): number[] | undefined {
+  // 한쪽에만 있으면(손·얼굴이 안 잡힘) 가까운 쪽 프레임을 따름
+  if (!a || !b) return t < 0.5 ? a : b
+  return a.map((v, i) => v + (b[i] - v) * t)
+}
+
+export function lerpFrame(a: KpFrame, b: KpFrame, t: number): KpFrame {
+  return {
+    ...a,
+    lh: lerpArray(a.lh, b.lh, t),
+    rh: lerpArray(a.rh, b.rh, t),
+    pose: lerpArray(a.pose, b.pose, t)!,
+    face: lerpArray(a.face, b.face, t),
+  }
+}
+
+function frameAt(rec: KpRecording, sec: number): KpFrame {
+  const pos = Math.min(Math.max(sec * rec.fps, 0), rec.frames.length - 1)
+  const i = Math.floor(pos)
+  return lerpFrame(rec.frames[i], rec.frames[Math.min(i + 1, rec.frames.length - 1)], pos - i)
+}
+
+export interface Sample {
+  frame: KpFrame
+  index: number // 지금 파일 번호 (이음 구간에서는 다음 파일)
+}
+
+// 전체 길이. loop면 마지막 → 첫 파일 이음까지 포함
+export function duration(recs: KpRecording[], loop: boolean): number {
+  const play = recs.reduce((sum, r) => sum + r.frames.length / r.fps, 0)
+  return play + BRIDGE_SEC * (loop ? recs.length : recs.length - 1)
+}
+
+export function sample(recs: KpRecording[], sec: number): Sample {
+  let t = sec
+  for (let i = 0; i < recs.length; i++) {
+    const len = recs[i].frames.length / recs[i].fps
+    if (t < len) return { frame: frameAt(recs[i], t), index: i }
+    t -= len
+    if (t < BRIDGE_SEC) {
+      const next = (i + 1) % recs.length
+      const from = recs[i].frames[recs[i].frames.length - 1]
+      return { frame: lerpFrame(from, recs[next].frames[0], t / BRIDGE_SEC), index: next }
+    }
+    t -= BRIDGE_SEC
+  }
+  const last = recs.length - 1
+  return { frame: recs[last].frames[recs[last].frames.length - 1], index: last }
+}
