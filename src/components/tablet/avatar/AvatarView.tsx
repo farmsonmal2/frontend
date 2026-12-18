@@ -67,9 +67,9 @@ export default function AvatarView({
     scene.add(avatar.group)
 
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
-    camera.position.set(0, -0.02, 2.1)
+    camera.position.set(0, -0.02, 1.55) // 상반신과 손이 크게 보이게
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, -0.05, 0)
+    controls.target.set(0, -0.03, 0)
     controls.enableZoom = false
     controls.enablePan = false
     controls.minAzimuthAngle = -Math.PI / 5

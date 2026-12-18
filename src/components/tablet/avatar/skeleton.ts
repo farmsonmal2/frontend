@@ -34,6 +34,7 @@ export function createAvatar(color: THREE.Color): Avatar {
   const body = material(0)
   const arm = material(0.18)
   const skin = material(0.55)
+  const knuckle = material(0.25) // 손가락 관절은 마디보다 진하게
   const mark = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.35), roughness: 0.8 })
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
@@ -73,8 +74,8 @@ export function createAvatar(color: THREE.Color): Avatar {
     wrist: ball(0.032, arm),
   })
   const makeHand = () => {
-    const joints = Array.from({ length: 21 }, (_, i) => ball(i === 0 ? 0.024 : 0.0125, skin))
-    const bones = HAND_BONES.map(() => bone(0.0105, skin))
+    const joints = Array.from({ length: 21 }, (_, i) => ball(i === 0 ? 0.026 : 0.0165, i === 0 ? skin : knuckle))
+    const bones = HAND_BONES.map(() => bone(0.013, skin))
     const first = group.children.length - joints.length - bones.length
     return { joints, bones, meshes: group.children.slice(first) }
   }
@@ -94,8 +95,8 @@ export function createAvatar(color: THREE.Color): Avatar {
 
   function update(f: KpFrame) {
     const aspect = f.frameW / f.frameH
-    const toWorld = (out: THREE.Vector3, src: number[], i: number, baseZ = 0) =>
-      out.set((src[i * 3] - 0.5) * aspect, -(src[i * 3 + 1] - 0.5), -(baseZ + src[i * 3 + 2]) * Z_SCALE)
+    const toWorld = (out: THREE.Vector3, src: number[], i: number, zScale = Z_SCALE, zBase = 0) =>
+      out.set((src[i * 3] - 0.5) * aspect, -(src[i * 3 + 1] - 0.5), zBase - src[i * 3 + 2] * zScale)
 
     for (let i = 0; i < 25; i++) toWorld(pose[i], f.pose, i)
 
@@ -116,9 +117,10 @@ export function createAvatar(color: THREE.Color): Avatar {
       for (const m of hand.meshes) m.visible = !!points
       let wrist = pose[w]
       if (points) {
-        // 손은 x·y 그대로, z는 pose 손목 z에 손 z(손목 기준)를 더함
+        // 손은 x·y 그대로, z는 pose 손목 z에 손 z(손목 기준)를 더함.
+        // 손 z는 x와 같은 비율로 키워야 손가락 굽힘이 납작해지지 않음
         for (let i = 0; i < 21; i++) {
-          toWorld(handPoints[i], points, i, f.pose[w * 3 + 2])
+          toWorld(handPoints[i], points, i, aspect, -f.pose[w * 3 + 2] * Z_SCALE)
           hand.joints[i].position.copy(handPoints[i])
         }
         HAND_BONES.forEach(([a, b], i) => hand.bones[i](handPoints[a], handPoints[b]))
@@ -159,7 +161,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     update,
     dispose() {
       torsoGeo.dispose()
-      for (const m of [body, arm, skin, mark]) m.dispose()
+      for (const m of [body, arm, skin, knuckle, mark]) m.dispose()
     },
   }
 }

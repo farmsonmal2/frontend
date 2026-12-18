@@ -55,25 +55,151 @@ const motions: Record<string, (u: number) => { r: P; l: P }> = {
   }),
 }
 
-// 손 21점: [엄지 쪽(px), 손가락 방향(px)]. 0 손목, 1~4 엄지, 5~8 검지, 9~12 중지, 13~16 약지, 17~20 새끼
-const HAND: [number, number][] = [
-  [0, 0],
-  [22, 15], [38, 32], [48, 50], [55, 66],
-  [18, 55], [22, 80], [24, 98], [25, 114],
-  [2, 58], [2, 86], [2, 106], [2, 122],
-  [-13, 54], [-16, 80], [-17, 98], [-18, 112],
-  [-26, 48], [-31, 66], [-34, 80], [-36, 93],
-]
+// ── 손 ──
+// 손 안의 좌표 [s 엄지 쪽, a 손가락 방향, n 손바닥 앞] (px)
+type V = [s: number, a: number, n: number]
+const HAND_SCALE = 1.2
+const add = (p: V, d: V, len: number): V => [p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len]
+const unit = (v: V): V => {
+  const l = Math.hypot(...v) || 1
+  return [v[0] / l, v[1] / l, v[2] / l]
+}
+const clamp = (t: number) => Math.min(Math.max(t, 0), 1)
+// 마디 k(0 뿌리, 1 가운데, 2 끝)는 조금씩 늦게 접힘
+const joint = (curl: number, k: number) => smooth(clamp((curl - 0.15 * k) / 0.7))
 
-// side: 1 오른손, -1 왼손. 손바닥이 앞을 향하고 손가락은 몸 가운데 위쪽
-function hand(wrist: P, side: 1 | -1): P[] {
+// 검지, 중지, 약지, 새끼
+const FINGERS: { base: V; len: number[]; spread: number }[] = [
+  { base: [22, 55, 0], len: [28, 20, 16], spread: 10 },
+  { base: [4, 58, 0], len: [31, 22, 17], spread: 1 },
+  { base: [-14, 54, 0], len: [28, 20, 16], spread: -8 },
+  { base: [-31, 47, 0], len: [21, 16, 14], spread: -18 },
+]
+const BEND = [80, 100, 70] // 마디별 최대 굽힘(도)
+
+function finger(f: (typeof FINGERS)[number], curl: number): V[] {
+  const side = ((f.spread * (1 - curl * 0.8)) * Math.PI) / 180
+  const points: V[] = [f.base]
+  let angle = 0
+  f.len.forEach((len, k) => {
+    angle += (BEND[k] * joint(curl, k) * Math.PI) / 180
+    const d: V = [Math.sin(side) * Math.cos(angle), Math.cos(side) * Math.cos(angle), Math.sin(angle)]
+    points.push(add(points[k], d, len))
+  })
+  return points
+}
+
+const THUMB_BASE: V = [24, 16, 0]
+const THUMB_LEN = [30, 24, 19]
+const THUMB_OPEN: V[] = [[0.78, 0.62, 0], [0.62, 0.78, 0], [0.48, 0.88, 0]]
+const THUMB_FIST: V[] = [[0.25, 0.8, 0.55], [-0.5, 0.65, 0.57], [-0.9, 0.2, 0.4]]
+
+function thumb(target: V[], amount: number): V[] {
+  const points: V[] = [THUMB_BASE]
+  THUMB_LEN.forEach((len, k) => {
+    const d = unit(mix(THUMB_OPEN[k], target[k], joint(amount, k)))
+    points.push(add(points[k], d, len))
+  })
+  return points
+}
+
+// 엄지 끝이 goal에 닿는 마디 방향 (FABRIK)
+function reach(goal: V): V[] {
+  const p = thumb(THUMB_FIST, 0.5)
+  const toward = (from: V, to: V, len: number): V => add(from, unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]), len)
+  for (let n = 0; n < 30; n++) {
+    p[3] = goal
+    for (let k = 2; k >= 1; k--) p[k] = toward(p[k + 1], p[k], THUMB_LEN[k])
+    for (let k = 1; k <= 3; k++) p[k] = toward(p[k - 1], p[k], THUMB_LEN[k - 1])
+  }
+  return [0, 1, 2].map((k) => unit([p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1], p[k + 1][2] - p[k][2]]))
+}
+
+interface Shape {
+  curl: [number, number, number, number] // 검지~새끼, 0 폄 ~ 1 접음
+  thumb: V[]
+  bend: number // 엄지가 thumb 모양까지 간 정도
+  yaw: number // 손을 세로축으로 돌린 각(도). +면 엄지 쪽이 앞으로
+}
+
+const RELAXED: Shape = { curl: [0.2, 0.22, 0.25, 0.28], thumb: THUMB_FIST, bend: 0.15, yaw: 15 }
+const OPEN: Shape = { curl: [0, 0, 0, 0], thumb: THUMB_OPEN, bend: 0, yaw: 0 }
+const FIST: Shape = { curl: [1, 1, 1, 1], thumb: THUMB_FIST, bend: 1, yaw: 20 }
+const POINT: Shape = { ...FIST, curl: [0, 1, 1, 1] }
+// 손바닥 오므리기: 손끝을 모음
+const CUP: Shape = { curl: [0.55, 0.55, 0.55, 0.55], thumb: THUMB_FIST, bend: 0.6, yaw: 35 }
+const PINCH_INDEX = 0.6
+const PINCH: Shape = {
+  curl: [PINCH_INDEX, 0.95, 0.95, 0.95],
+  thumb: reach(finger(FINGERS[0], PINCH_INDEX)[3]),
+  bend: 1,
+  yaw: 65,
+}
+
+function mixShape(a: Shape, b: Shape, t: number): Shape {
+  return {
+    curl: a.curl.map((c, i) => c + (b.curl[i] - c) * t) as Shape['curl'],
+    // 엄지 목표 방향과 정도를 함께 옮김
+    thumb: a.thumb.map((v, k) => mix(v, b.thumb[k], t)),
+    bend: a.bend + (b.bend - a.bend) * t,
+    yaw: a.yaw + (b.yaw - a.yaw) * t,
+  }
+}
+
+// 키프레임 [진행률, 손 모양]. 마디의 시간차를 살리려고 curl은 일정한 속도로 바꿈
+function shapePath(u: number, keys: [number, Shape][]): Shape {
+  for (let i = 1; i < keys.length; i++) {
+    const [t0, a] = keys[i - 1]
+    const [t1, b] = keys[i]
+    if (u <= t1) return mixShape(a, b, (u - t0) / (t1 - t0))
+  }
+  return keys[keys.length - 1][1]
+}
+
+// MediaPipe 순서 21점. side: 1 오른손, -1 왼손. 손바닥이 앞, 손가락은 몸 가운데 위쪽
+function hand(wrist: P, side: 1 | -1, shape: Shape): P[] {
   const dx = 0.5 * side
   const dy = -Math.sqrt(1 - dx * dx)
-  return HAND.map(([s, a]) => [
-    wrist[0] + (dx * a - dy * s * side) * 0.9,
-    wrist[1] + (dy * a + dx * s * side) * 0.9,
-    -a * 0.0002, // 손 z는 손목 기준
-  ])
+  const yaw = (shape.yaw * Math.PI) / 180
+  const local: V[] = [
+    [0, 0, 0],
+    ...thumb(shape.thumb, shape.bend),
+    ...FINGERS.flatMap((f, i) => finger(f, shape.curl[i])),
+  ]
+  return local.map(([s0, a, n0]) => {
+    const s = (s0 * Math.cos(yaw) - n0 * Math.sin(yaw)) * HAND_SCALE
+    const n = (s0 * Math.sin(yaw) + n0 * Math.cos(yaw)) * HAND_SCALE
+    const along = a * HAND_SCALE
+    return [
+      wrist[0] + dx * along - dy * s * side,
+      wrist[1] + dy * along + dx * s * side,
+      -n / W, // 손 z는 손목 기준, x와 같은 단위
+    ]
+  })
+}
+
+// 단어별 손 모양 변화
+const shapes: Record<string, (u: number) => { r: Shape; l: Shape }> = {
+  // 주먹 → 검지만 펴기
+  신분증: (u) => ({
+    r: shapePath(u, [[0, RELAXED], [0.25, FIST], [0.42, FIST], [0.67, POINT], [0.85, POINT], [1, RELAXED]]),
+    l: RELAXED,
+  }),
+  // 손바닥 폈다 오므리기
+  통장: (u) => {
+    const s = shapePath(u, [[0, RELAXED], [0.18, OPEN], [0.3, OPEN], [0.52, CUP], [0.6, CUP], [0.78, OPEN], [1, RELAXED]])
+    return { r: s, l: s }
+  },
+  // 엄지와 검지로 집기
+  사본: (u) => ({
+    r: shapePath(u, [[0, RELAXED], [0.25, PINCH], [0.8, PINCH], [1, RELAXED]]),
+    l: RELAXED,
+  }),
+  // 다섯 손가락 폈다 쥐기
+  가져오다: (u) => {
+    const s = shapePath(u, [[0, RELAXED], [0.22, OPEN], [0.42, OPEN], [0.75, FIST], [0.86, FIST], [1, RELAXED]])
+    return { r: s, l: s }
+  },
 }
 
 const elbow = (s: P, w: P, side: 1 | -1): P => [
@@ -125,15 +251,17 @@ const startTs = Date.parse('2026-12-19T10:00:00+09:00')
 
 for (const [gloss, motion] of Object.entries(motions)) {
   const frames = Array.from({ length: FRAMES }, (_, i) => {
-    const { r, l } = motion(i / (FRAMES - 1))
+    const u = i / (FRAMES - 1)
+    const { r, l } = motion(u)
+    const shape = shapes[gloss](u)
     return {
       frameId: i,
       captureTs: startTs + Math.round((i * 1000) / FPS),
       frameW: W,
       frameH: H,
       handsVisible: true,
-      lh: flat(hand(l, -1)),
-      rh: flat(hand(r, 1)),
+      lh: flat(hand(l, -1, shape.l)),
+      rh: flat(hand(r, 1, shape.r)),
       pose: flat(pose(r, l)),
       face: flat(face()),
     }
