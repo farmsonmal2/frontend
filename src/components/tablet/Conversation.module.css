@@ -2,12 +2,15 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding-top: 8px;
 }
 
+/* 현재 문장이 우선. 자리가 모자라면 기록이 줄고, 문장만으로도 넘치면 스크롤 */
 .current {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .label {
@@ -27,10 +30,15 @@
   padding: 16px 0 0;
   list-style: none;
   border-top: 1px solid var(--line);
-  display: grid;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* 넘치면 오래된 것(위)부터 잘림 */
   gap: 10px;
 }
 
 .turn {
+  flex: none;
   line-height: 1.4;
 }

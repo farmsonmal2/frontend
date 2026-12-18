@@ -74,7 +74,7 @@ function ConfirmBand({ confirm, disabled }: { confirm: ActiveConfirm; disabled: 
                 }}
               >
                 <span className={styles.thumb} aria-hidden="true">
-                  <AvatarPlaceholder className={styles.thumbImg} />
+                  <Thumb key={c.thumbUrl} url={c.thumbUrl} />
                   <span className={styles.play} />
                 </span>
                 <span className={styles.candWord}>
@@ -102,6 +102,13 @@ function ConfirmBand({ confirm, disabled }: { confirm: ActiveConfirm; disabled: 
       <div className={styles.barSlot}>{!done && <TimerBar confirm={confirm} />}</div>
     </div>
   )
+}
+
+// thumbUrl을 못 불러오면 자리표시
+function Thumb({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!url || failed) return <AvatarPlaceholder className={styles.thumbImg} />
+  return <img className={styles.thumbImg} src={url} alt="" onError={() => setFailed(true)} />
 }
 
 // 받은 순간부터 timeoutMs를 줄여 그림. 마감 판정은 서버가 함

@@ -1,9 +1,23 @@
 .stage {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.frame {
   position: relative;
+  flex: 1;
   min-height: 0;
   overflow: hidden;
   border-radius: var(--radius);
   background: #cfd6cd;
+}
+
+/* 단어 칩·미리보기 단어는 영상을 가리지 않게 아래에 둠. 비어 있어도 자리를 유지 */
+.words {
+  flex: none;
+  min-height: 50px;
 }
 
 .video {
@@ -35,10 +49,6 @@
 }
 
 .chips {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -73,9 +83,7 @@
 }
 
 .preview {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
+  width: fit-content;
   margin: 0;
   padding: 10px 18px;
   border-radius: var(--radius);

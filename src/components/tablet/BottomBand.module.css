@@ -21,15 +21,9 @@
 
 .confirmBody {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
+  flex-direction: column;
+  gap: 12px;
   padding: 18px 28px 16px;
-  min-height: 108px;
-}
-
-.confirmText {
-  min-width: 0;
 }
 
 .title {
@@ -44,17 +38,21 @@
 
 .cands {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  flex: none;
 }
 
+/* 폭 고정: "이걸로 할게요"가 붙어도 버튼이 움직이지 않게 */
 .cand {
+  width: 280px;
+  flex: none;
+  text-align: left;
   min-height: var(--touch-confirm);
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 6px 22px 6px 6px;
+  padding: 6px 12px 6px 6px;
   background: #fff;
   color: var(--ink);
   border: 3px solid var(--ink);
@@ -98,6 +96,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
 }
 
 .play {
@@ -134,6 +133,7 @@
 }
 
 .none {
+  margin-left: auto;
   min-height: var(--touch-confirm);
   padding: 0 14px;
   background: transparent;
@@ -145,7 +145,10 @@
   cursor: pointer;
 }
 
+/* 노란 바탕의 --muted 글자는 4.32:1이라 흰 바탕을 깔아 줌 */
 .none:disabled {
+  background: #fff;
+  border-radius: var(--radius);
   color: var(--muted);
   cursor: default;
 }
