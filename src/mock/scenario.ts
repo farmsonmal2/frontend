@@ -114,8 +114,7 @@ export function startMock(role: Side, counter: string): MockTransport {
   }
 
   // 11절 순서. 중간에 sleep이 false(중단)면 바로 끝낸다.
-  // 'done'이면 상담을 끝내고, undefined면 중단되었거나 그대로 둠(시간 초과)
-  async function play(signal: AbortSignal): Promise<'done' | undefined> {
+  async function play(signal: AbortSignal): Promise<void> {
     emit('both', 'session.started', {
       sessionId: sessionId!,
       counterId: counter,
@@ -185,7 +184,7 @@ export function startMock(role: Side, counter: string): MockTransport {
           confirmId,
         })
         emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
-        return // 상담은 열어 둠. 공무원이 종료
+        return
       }
       pick = got
 
@@ -250,9 +249,7 @@ export function startMock(role: Side, counter: string): MockTransport {
 
     if (!(await sleep(300, signal))) return
     emit('tablet', 'sign.play', fixtureSign)
-
-    await sleep(fixtureSign.totalMs + 1500, signal)
-    return 'done'
+    // sign.play까지만 자동. 상담 종료는 공무원이 session.end를 보낼 때만
   }
 
   function begin() {
@@ -260,9 +257,7 @@ export function startMock(role: Side, counter: string): MockTransport {
     const ac = new AbortController()
     running = ac
     sessionId = `S-mock-${Date.now().toString(36)}`
-    void play(ac.signal).then((r) => {
-      if (r === 'done' && !ac.signal.aborted) finish('done')
-    })
+    void play(ac.signal)
   }
 
   function finish(reason: SessionEndReason) {
