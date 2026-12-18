@@ -381,6 +381,15 @@ export interface Patch {
   };
   needs: { type: string; gloss?: string; reason: string }[]; // 사람이 해야 할 일
   review: ("admin" | "interpreter")[];
+  feedbackText?: string; // 공무원이 쓴 제안 원문 (올 예정인 선택 필드)
+  createdAt?: string; // 받은 시각, ISO 8601 (올 예정인 선택 필드)
+}
+
+export interface PatchList {
+  items: Patch[];
+  page: number;
+  size: number;
+  total: number;
 }
 
 export interface PatchApproveRequest {

@@ -1,6 +1,6 @@
 // 관리 웹 mock (?mock=1). 로그인 없이 메모리의 패치로 동작. 화면 구성안(PDF 8쪽)의 예시를 따름.
 import type { Patch } from '../types/contract'
-import type { AdminApi, FeedbackInfo } from '../pages/admin/api'
+import type { AdminApi } from '../pages/admin/api'
 
 const initial = (): Patch[] => [
   {
@@ -10,13 +10,29 @@ const initial = (): Patch[] => [
     fromFeedback: 'FB-0112',
     status: 'ready',
     changes: [
-      { op: 'vocab.confusable.add', glosses: ['장애수당', '장애인연금'] },
-      { op: 'intent.add', code: 'housing_benefit', label: '주거급여 신청' },
+      { op: 'vocab.confusable.add', gloss: '장애수당', value: '장애인연금' },
+      {
+        op: 'intent.add',
+        intent: {
+          code: 'apply_housing_benefit',
+          label: '주거급여 신청',
+          triggerGlosses: ['주거급여'],
+          welfareQuery: '주거급여',
+        },
+      },
     ],
     evalCases: [{ id: 'EC-1' }],
-    evalRun: { runId: 'EV-0031', status: 'passed', accuracy: 0.88, highRiskRecall: 1 },
-    needs: [{ type: 'clip_missing', gloss: '주거급여', reason: '수어 클립과 학습 녹화가 필요해요' }],
-    review: ['admin', 'interpreter'],
+    evalRun: { runId: 'EV-0015', status: 'passed', accuracy: 0.9, highRiskRecall: 1.0 },
+    needs: [
+      {
+        type: 'clip_and_recording',
+        gloss: '주거급여',
+        reason: 'vocab에 없는 수어 단어라 클립과 학습 녹화가 필요',
+      },
+    ],
+    review: ['admin'],
+    feedbackText: '이 창구는 주거급여 문의도 많아. 그리고 장애수당이랑 장애인연금 자꼬 헷갈려.',
+    createdAt: '2026-12-18T14:12:00+09:00',
   },
   {
     patchId: 'PT-0030',
@@ -29,6 +45,8 @@ const initial = (): Patch[] => [
     evalRun: { runId: 'EV-0030', status: 'failed', accuracy: 0.82, highRiskRecall: 1 },
     needs: [],
     review: ['admin'],
+    feedbackText: '약 이름은 항상 다시 물어봐 주세요',
+    createdAt: '2026-12-18T11:40:00+09:00',
   },
   {
     patchId: 'PT-0029',
@@ -40,17 +58,10 @@ const initial = (): Patch[] => [
     evalCases: [],
     needs: [{ type: 'permission', reason: '도구 권한은 이 화면에서 바꿀 수 없어요' }],
     review: ['admin'],
+    feedbackText: '권한을 다 열어 주세요',
+    createdAt: '2026-12-17T16:05:00+09:00',
   },
 ]
-
-const feedback: Record<string, FeedbackInfo> = {
-  'PT-0031': {
-    text: '장애수당이랑 장애인연금을 자꾸 헷갈려요. 이 창구는 주거급여 문의도 많아요.',
-    context: '3번 창구 모니터 웹 · 관련 문장 "장애인연금을 신청하려고 왔어요."',
-  },
-  'PT-0030': { text: '약 이름은 항상 다시 물어봐 주세요' },
-  'PT-0029': { text: '권한을 다 열어 주세요' },
-}
 
 const wait = () => new Promise((r) => setTimeout(r, 300))
 
@@ -86,9 +97,6 @@ export function createMockAdminApi(): AdminApi {
     },
     async skillNames() {
       return { 'welfare-center': '주민센터 복지 상담', 'hospital-desk': '병원 원무 창구' }
-    },
-    async feedbackInfo(p) {
-      return feedback[p.patchId] ?? null
     },
   }
 }

@@ -5,6 +5,7 @@ import type {
   Patch,
   PatchApproveRequest,
   PatchApproveResponse,
+  PatchList,
   PatchStatus,
 } from '../../types/contract'
 
@@ -19,12 +20,6 @@ export function logout() {
   expiresAt = 0
 }
 
-/** 제안 원문처럼 Patch 응답에 없는 화면용 정보 (mock만 채움) */
-export interface FeedbackInfo {
-  text: string
-  context?: string
-}
-
 export interface AdminApi {
   listPatches(status: PatchStatus): Promise<Patch[]>
   getPatch(patchId: string): Promise<Patch>
@@ -32,7 +27,6 @@ export interface AdminApi {
   reject(patchId: string, reason: string): Promise<void>
   /** skillId → 이름 (실패하면 빈 객체) */
   skillNames(): Promise<Record<string, string>>
-  feedbackInfo(patch: Patch): Promise<FeedbackInfo | null>
 }
 
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}, auth = true): Promise<T> {
@@ -69,8 +63,8 @@ export async function login(username: string, password: string): Promise<void> {
 
 export const realApi: AdminApi = {
   async listPatches(status) {
-    const r = await call<Patch[] | { items?: Patch[] }>(`/admin/patches?status=${status}`)
-    return Array.isArray(r) ? r : (r.items ?? [])
+    const r = await call<PatchList>(`/admin/patches?status=${status}`)
+    return r.items
   },
   getPatch: (id) => call<Patch>(`/admin/patches/${encodeURIComponent(id)}`),
   approve: (id, body) =>
@@ -87,6 +81,4 @@ export const realApi: AdminApi = {
       return {}
     }
   },
-  // 계약서 Patch에는 제안 원문이 없음
-  feedbackInfo: async () => null,
 }

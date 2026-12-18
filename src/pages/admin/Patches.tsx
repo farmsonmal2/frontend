@@ -5,7 +5,8 @@ import LoginForm from '../../components/admin/LoginForm'
 import PatchDetail from '../../components/admin/PatchDetail'
 import { createMockAdminApi } from '../../mock/adminPatches'
 import type { Patch, PatchStatus } from '../../types/contract'
-import { AuthError, isLoggedIn, logout, realApi, type FeedbackInfo } from './api'
+import { AuthError, isLoggedIn, logout, realApi } from './api'
+import { fmtReceived } from '../../components/admin/format'
 import styles from './Patches.module.css'
 
 type Tab = Extract<PatchStatus, 'ready' | 'eval_failed' | 'needs_input'>
@@ -30,7 +31,6 @@ export default function Patches() {
   const [authed, setAuthed] = useState(() => mock || isLoggedIn())
   const [tab, setTab] = useState<Tab>('ready')
   const [lists, setLists] = useState<Lists | null>(null)
-  const [infos, setInfos] = useState<Record<string, FeedbackInfo | null>>({})
   const [skillNames, setSkillNames] = useState<Record<string, string>>({})
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<Patch | null>(null)
@@ -52,12 +52,8 @@ export default function Patches() {
   const reload = useCallback(async () => {
     try {
       const [ready, eval_failed, needs_input] = await Promise.all(TABS.map((t) => api.listPatches(t.status)))
-      const next = { ready, eval_failed, needs_input }
       setError(null)
-      setLists(next)
-      const all = [...ready, ...eval_failed, ...needs_input]
-      const pairs = await Promise.all(all.map(async (p) => [p.patchId, await api.feedbackInfo(p)] as const))
-      setInfos(Object.fromEntries(pairs))
+      setLists({ ready, eval_failed, needs_input })
     } catch (e) {
       fail(e, setError)
     }
@@ -185,19 +181,20 @@ export default function Patches() {
               <th scope="col">Skill</th>
               <th scope="col">상태</th>
               <th scope="col">바뀔 내용</th>
+              <th scope="col">받은 때</th>
             </tr>
           </thead>
           <tbody>
             {!lists && (
               <tr>
-                <td colSpan={4} className={styles.empty}>
+                <td colSpan={5} className={styles.empty}>
                   불러오고 있어요
                 </td>
               </tr>
             )}
             {lists && list.length === 0 && (
               <tr>
-                <td colSpan={4} className={styles.empty}>
+                <td colSpan={5} className={styles.empty}>
                   이 상태의 제안이 없어요.
                 </td>
               </tr>
@@ -211,7 +208,7 @@ export default function Patches() {
                     aria-current={p.patchId === selectedId ? 'true' : undefined}
                     onClick={() => select(p.patchId)}
                   >
-                    {infos[p.patchId]?.text ?? p.patchId}
+                    {p.feedbackText ?? p.patchId}
                   </button>
                 </td>
                 <td>{skillName(p.skillId)}</td>
@@ -221,6 +218,7 @@ export default function Patches() {
                   </span>
                 </td>
                 <td>{changeSummary(p)}</td>
+                <td>{fmtReceived(p.createdAt) ?? '-'}</td>
               </tr>
             ))}
           </tbody>
@@ -237,7 +235,6 @@ export default function Patches() {
             key={detail.patchId}
             patch={detail}
             skillName={skillName(detail.skillId)}
-            info={infos[detail.patchId] ?? null}
             busy={busy}
             error={actionError}
             onApprove={approve}

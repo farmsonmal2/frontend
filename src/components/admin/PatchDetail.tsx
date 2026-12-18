@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Patch } from '../../types/contract'
-import type { FeedbackInfo } from '../../pages/admin/api'
+import { fmtReceived } from './format'
 import styles from './PatchDetail.module.css'
 
 // 화면 구성안(PDF 8쪽)의 시험 기준
@@ -19,12 +19,48 @@ const pct = (v: number) => Math.round(v <= 1 ? v * 100 : v)
 const show = (v: unknown) =>
   Array.isArray(v) ? v.map(String).join(' ↔ ') : typeof v === 'string' ? v : JSON.stringify(v)
 
+type Change = Patch['changes'][number]
+
+// 명세의 changes 모양: vocab.confusable.add {gloss, value}, intent.add {intent}. 나머지는 필드를 그대로 나열
+function ChangeBody({ change: c }: { change: Change }) {
+  if (c.op === 'vocab.confusable.add' && typeof c.gloss === 'string' && typeof c.value === 'string') {
+    return (
+      <>
+        <p className={styles.field}>
+          {c.gloss} ↔ {c.value}
+        </p>
+        <p className={styles.sub}>둘 중 하나가 후보에 나오면 다른 하나도 되묻기 후보로 보여 줘요</p>
+      </>
+    )
+  }
+  const intent = c.intent as
+    | { label?: string; triggerGlosses?: string[]; welfareQuery?: string }
+    | undefined
+  if (c.op === 'intent.add' && intent?.label) {
+    return (
+      <>
+        <p className={styles.field}>{intent.label}</p>
+        {intent.triggerGlosses && (
+          <p className={styles.sub}>이 단어가 나오면: {intent.triggerGlosses.join(', ')}</p>
+        )}
+        {intent.welfareQuery && <p className={styles.sub}>복지서비스 조회어: {intent.welfareQuery}</p>}
+      </>
+    )
+  }
+  return Object.entries(c)
+    .filter(([k]) => k !== 'op')
+    .map(([k, v]) => (
+      <p key={k} className={styles.field}>
+        <span className={styles.key}>{k}</span> {show(v)}
+      </p>
+    ))
+}
+
 const EVAL_TEXT = { passed: '기준 통과', failed: '기준 미달', running: '시험 중' } as const
 
 export default function PatchDetail({
   patch,
   skillName,
-  info,
   busy,
   error,
   onApprove,
@@ -32,7 +68,6 @@ export default function PatchDetail({
 }: {
   patch: Patch
   skillName: string
-  info: FeedbackInfo | null
   busy: boolean
   error: string | null
   onApprove: (interpreterChecked: boolean) => void
@@ -49,13 +84,17 @@ export default function PatchDetail({
       <div className={styles.main}>
         <p className={styles.meta}>
           {patch.patchId} · {skillName} {patch.baseVersion} 기준
+          {fmtReceived(patch.createdAt) && ` · ${fmtReceived(patch.createdAt)}에 받음`}
         </p>
 
         <h3 className={styles.h}>받은 제안</h3>
         <div className={styles.quote}>
-          {info ? <p>{info.text}</p> : <p className={styles.muted}>제안 번호 {patch.fromFeedback}</p>}
+          {patch.feedbackText ? (
+            <p>{patch.feedbackText}</p>
+          ) : (
+            <p className={styles.muted}>제안 번호 {patch.fromFeedback}</p>
+          )}
         </div>
-        {info?.context && <p className={styles.sub}>{info.context}</p>}
 
         <h3 className={styles.h}>바뀔 내용</h3>
         {patch.changes.length === 0 ? (
@@ -65,13 +104,7 @@ export default function PatchDetail({
             {patch.changes.map((c, i) => (
               <li key={i} className={styles.change}>
                 <p className={styles.sub}>{OP_LABEL[c.op] ?? c.op}</p>
-                {Object.entries(c)
-                  .filter(([k]) => k !== 'op')
-                  .map(([k, v]) => (
-                    <p key={k} className={styles.field}>
-                      <span className={styles.key}>{k}</span> {show(v)}
-                    </p>
-                  ))}
+                <ChangeBody change={c} />
               </li>
             ))}
           </ul>
