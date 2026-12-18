@@ -29,6 +29,12 @@ export interface AdminApi {
   skillNames(): Promise<Record<string, string>>
 }
 
+// 로그인 실패인데 응답에 message가 없을 때 보여 줄 문구
+const LOGIN_FALLBACK: Record<number, string> = {
+  401: '아이디나 비밀번호가 맞지 않아요.',
+  429: '잠시 후 다시 시도해 주세요.',
+}
+
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}, auth = true): Promise<T> {
   const base = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
   if (!base) throw new Error('서버 주소(VITE_API_URL)가 설정되지 않았어요.')
@@ -50,7 +56,8 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   }
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as { message?: unknown } | null
-    throw new Error(typeof err?.message === 'string' ? err.message : `요청에 실패했어요 (HTTP ${res.status})`)
+    const fallback = (!auth && LOGIN_FALLBACK[res.status]) || `요청에 실패했어요 (HTTP ${res.status})`
+    throw new Error(typeof err?.message === 'string' && err.message ? err.message : fallback)
   }
   return (await res.json().catch(() => ({}))) as T
 }
