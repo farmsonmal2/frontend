@@ -2,7 +2,7 @@
 // <video muted playsInline> 두 개를 번갈아 쓰고, 다음 클립을 미리 불러 두고,
 // 현재 클립이 끝나기 150ms 전에 다음 영상으로 바꾼다.
 // 영상을 못 불러오면 그 단어 label을 크게 보여 주는 카드를 clip.durationMs 동안 대신 보여 준다.
-// 주소에 avatar=1이면 키포인트 파일이 있는 단어는 3D 아바타로, 없는 단어는 영상 → 카드 순서.
+// 키포인트 파일이 있는 단어는 3D 아바타로, 없는 단어는 영상 → 카드 순서. 주소에 avatar=0이면 아바타를 끔.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NORMAL_SPEED, SLOW_SPEED, sessionActions, useSessionStore } from '../../store/session'
@@ -22,7 +22,7 @@ type Kit = { Stage: typeof AvatarStageType; library: Library }
 
 let segmentKey = 0
 
-// three.js는 avatar=1일 때만 불러옴. 'off'면 영상·카드로만 재생
+// three.js는 아바타를 켠 때만 불러옴. 'off'면 영상·카드로만 재생
 function useAvatarKit(wanted: boolean) {
   const [kit, setKit] = useState<Kit | 'off' | null>(null)
   useEffect(() => {
@@ -82,7 +82,7 @@ export default function SignPlayer({ className, own }: { className?: string; own
   const video1 = useRef<HTMLVideoElement>(null)
   const [shown, setShown] = useState<Shown>(null)
   const [params] = useSearchParams()
-  const { kit, disable } = useAvatarKit(params.get('avatar') === '1')
+  const { kit, disable } = useAvatarKit(params.get('avatar') !== '0')
   const avatarDone = useRef<(key: number) => void>(() => {})
 
   // 재생 속도. 바뀌어도 처음부터 다시 재생하지 않음
