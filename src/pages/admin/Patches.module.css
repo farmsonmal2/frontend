@@ -121,6 +121,11 @@
   color: #8a3b00;
 }
 
+.applied {
+  border-color: var(--avatar);
+  color: var(--avatar);
+}
+
 .needs_input {
   border-color: var(--ink);
   color: var(--ink);

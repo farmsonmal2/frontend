@@ -90,11 +90,16 @@ export function createMockAdminApi(): AdminApi {
         throw new Error('수어통역사 확인이 필요해요.')
       }
       p.status = 'applied'
+      p.newVersion = '1.0.1'
       return { patchId: id, status: 'applied', skillId: p.skillId, newVersion: '1.0.1', reloaded: true }
     },
     async reject(id) {
       await wait()
       find(id).status = 'rejected'
+    },
+    async rollback(skillId, version) {
+      await wait()
+      return { skillId, version, previousVersion: '1.0.1', deployState: 'deployed' }
     },
     async skillNames() {
       return { 'welfare-center': '주민센터 복지 상담', 'hospital-desk': '병원 원무 창구' }

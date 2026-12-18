@@ -27,6 +27,13 @@ export default function SummaryView() {
 
   if (!summary) return null
 
+  // 서버가 나눠 보낸 값이 있으면 칸으로, 없으면 text 그대로
+  const sections = [
+    { title: '신청한 것', items: summary.topics ?? [] },
+    { title: '필요한 서류', items: summary.docs ?? [] },
+    { title: '다음에 할 일', items: summary.next ?? [] },
+  ].filter((x) => x.items.length > 0)
+
   return (
     <main className={styles.page}>
       <div className={styles.head}>
@@ -63,7 +70,20 @@ export default function SummaryView() {
         </section>
 
         <section className={styles.text} aria-label="요약">
-          <p className={styles.card}>{summary.text}</p>
+          {sections.length > 0 ? (
+            sections.map((x) => (
+              <div key={x.title} className={styles.section}>
+                <h3 className={styles.label}>{x.title}</h3>
+                <ul className={styles.items}>
+                  {x.items.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          ) : (
+            <p className={styles.card}>{summary.text}</p>
+          )}
           <p className={styles.ai}>이 요약은 AI가 만들었어요. 다른 점이 있으면 공무원에게 알려 주세요.</p>
         </section>
       </div>

@@ -6,6 +6,7 @@ import type {
   ClientEventType,
   ClientToServerEvents,
   ConfirmPickPayload,
+  FeedbackContext,
   ServerEventType,
   ServerMessage,
   ServerToClientEvents,
@@ -26,9 +27,27 @@ const summaryClip = (gloss: string) => ({
   clipUrl: `/media/clips/${gloss}.mp4`,
   durationMs: 1200,
 })
+// 서버(SummaryCard)와 같은 모양: text는 줄바꿈 없는 한 문단, 나눠 보여 줄 값이 따로 옴
 const SUMMARY = {
-  text: '신청한 것: 장애인연금\n필요한 서류: 신분증, 통장 사본(본인 이름으로 된 것)\n다음에 할 일: 공무원이 안내한 다음 단계를 따라 주세요.',
+  text: '오늘 상담: 장애인연금 신청. 필요한 서류: 신분증, 통장 사본 (본인 이름으로 된 것). 다음에 할 일: 주소지 읍·면·동 주민센터에 방문해 신청한다.',
+  topics: ['장애인연금 신청'],
+  docs: ['신분증', '통장 사본 (본인 이름으로 된 것)'],
+  next: ['주소지 읍·면·동 주민센터에 방문해 신청한다.'],
   clips: ['장애인연금', '신청', '신분증', '통장', '사본', '가져오다'].map(summaryClip),
+}
+
+// GET /api/feedback/context 의 mock 응답. 문장과 고른 단어는 화면의 대화 기록에서 가져옴
+export function mockFeedbackContext(sentence?: string, picked: string[] = []): FeedbackContext {
+  if (!sentence) return {}
+  return {
+    sentence,
+    confirmation: {
+      confirmId: fixtureConfirm.confirmId,
+      candidates: fixtureConfirm.items.map((it) => it.candidates.map(({ gloss, score }) => ({ gloss, score }))),
+      outcome: 'confirmed',
+      picked,
+    },
+  }
 }
 
 type Target = Side | 'both'

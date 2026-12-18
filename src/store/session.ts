@@ -71,6 +71,7 @@ export interface DeafEntry {
   text?: string
   glosses: string[]
   confirmed?: CaptionShowPayload['confirmed']
+  confirmId?: string
 }
 export interface OfficerEntry {
   kind: 'officer'
@@ -430,6 +431,7 @@ export const sessionActions = {
       glosses: p.glosses,
       ...(p.text !== undefined ? { text: p.text } : {}),
       ...(p.confirmed ? { confirmed: p.confirmed } : {}),
+      ...(p.confirmId ? { confirmId: p.confirmId } : {}),
     }
     set({
       log: upsertLog(s.log, entry),

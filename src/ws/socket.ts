@@ -4,6 +4,7 @@ import {
   CLOSE_CODE,
   NO_RECONNECT_CLOSE_CODES,
   type ClientEventType,
+  type FeedbackContext,
   type ClientToServerEvents,
   type Envelope,
   type ErrorBody,
@@ -196,6 +197,23 @@ function open() {
     attempt += 1
     retryTimer = setTimeout(open, delay)
   }
+}
+
+/** GET {VITE_API_URL}/feedback/context. 실패하면 오류를 던지고, 화면은 자체 정보를 씀 */
+export async function getFeedbackContext(
+  refs: { sessionId: string; captionId?: string; confirmId?: string },
+  local: { sentence?: string; picked: string[] },
+): Promise<FeedbackContext> {
+  // mock은 startMock처럼 필요할 때만 불러옴
+  if (conn?.mock) return (await import('../mock/scenario')).mockFeedbackContext(local.sentence, local.picked)
+  const base = import.meta.env.VITE_API_URL as string | undefined
+  if (!base) throw new Error('서버 주소(VITE_API_URL)가 설정되지 않았어요.')
+  const token = (import.meta.env.VITE_DEVICE_TOKEN_OFFICER as string | undefined) ?? ''
+  const res = await fetch(`${base.replace(/\/$/, '')}/feedback/context?${new URLSearchParams(refs)}`, {
+    headers: { 'X-Device-Token': token },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as FeedbackContext
 }
 
 /** POST {VITE_API_URL}/feedback. 202면 끝, 아니면 서버 message(없으면 HTTP 상태)로 오류. mock은 1초 뒤 성공 */

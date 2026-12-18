@@ -67,6 +67,8 @@ export default function PatchDetail({
   error,
   onApprove,
   onReject,
+  onRollback,
+  rolledBack,
 }: {
   patch: Patch
   skillName: string
@@ -74,6 +76,8 @@ export default function PatchDetail({
   error: string | null
   onApprove: (interpreterChecked: boolean) => void
   onReject: (reason: string) => void
+  onRollback: () => void
+  rolledBack?: string
 }) {
   const [checked, setChecked] = useState(false)
   const [reason, setReason] = useState('')
@@ -155,38 +159,58 @@ export default function PatchDetail({
           <p className={styles.muted}>시험 결과가 아직 없어요.</p>
         )}
 
-        <h3 className={styles.h}>승인</h3>
-        <p className={styles.sub}>
-          승인하면 새 버전으로 저장되고 다음 상담부터 적용돼요. 문제가 생기면 {patch.baseVersion}으로 되돌릴 수 있어요.
-        </p>
-        {needsInterpreter && (
-          <label className={styles.check}>
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-            수어통역사가 바뀐 어휘를 확인했어요
-          </label>
-        )}
-        <button type="button" className={styles.approve} disabled={!canApprove} onClick={() => onApprove(checked)}>
-          승인하고 적용
-        </button>
-        {patch.status !== 'ready' && <p className={styles.sub}>승인 대기 상태일 때만 승인할 수 있어요.</p>}
+        {patch.status === 'applied' ? (
+          <>
+            <h3 className={styles.h}>적용됨</h3>
+            <p className={styles.sub}>
+              {patch.newVersion ? `${patch.newVersion} 버전으로 적용했어요.` : '적용한 변경안이에요.'}
+            </p>
+            {rolledBack ? (
+              <p className={styles.pass} role="status">
+                {rolledBack}
+              </p>
+            ) : (
+              <button type="button" className={styles.reject} disabled={busy} onClick={onRollback}>
+                이전 버전으로 되돌리기
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <h3 className={styles.h}>승인</h3>
+            <p className={styles.sub}>
+              승인하면 새 버전으로 저장되고 다음 상담부터 적용돼요. 문제가 생기면 {patch.baseVersion}으로 되돌릴 수 있어요.
+            </p>
+            {needsInterpreter && (
+              <label className={styles.check}>
+                <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+                수어통역사가 바뀐 어휘를 확인했어요
+              </label>
+            )}
+            <button type="button" className={styles.approve} disabled={!canApprove} onClick={() => onApprove(checked)}>
+              승인하고 적용
+            </button>
+            {patch.status !== 'ready' && <p className={styles.sub}>승인 대기 상태일 때만 승인할 수 있어요.</p>}
 
-        <label className={styles.h} htmlFor={`reject-${patch.patchId}`}>
-          반려 이유
-        </label>
-        <textarea
-          id={`reject-${patch.patchId}`}
-          className={styles.reason}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <button
-          type="button"
-          className={styles.reject}
-          disabled={busy || reason.trim() === ''}
-          onClick={() => onReject(reason.trim())}
-        >
-          반려
-        </button>
+            <label className={styles.h} htmlFor={`reject-${patch.patchId}`}>
+              반려 이유
+            </label>
+            <textarea
+              id={`reject-${patch.patchId}`}
+              className={styles.reason}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <button
+              type="button"
+              className={styles.reject}
+              disabled={busy || reason.trim() === ''}
+              onClick={() => onReject(reason.trim())}
+            >
+              반려
+            </button>
+          </>
+        )}
         {error && (
           <p className={styles.error} role="alert">
             {error}

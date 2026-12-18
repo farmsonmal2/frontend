@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSessionStore } from '../../store/session'
-import type { FeedbackRequest } from '../../types/contract'
-import { postFeedback } from '../../ws/socket'
+import type { FeedbackContext, FeedbackRequest } from '../../types/contract'
+import { getFeedbackContext, postFeedback } from '../../ws/socket'
 import { eulReul, maskSensitive } from '../common/format'
 import styles from './FeedbackPanel.module.css'
 
@@ -24,10 +24,45 @@ export default function FeedbackPanel({ open, onClose }: { open: boolean; onClos
   const lastDeaf = [...log].reverse().find((e) => e.kind === 'deaf' && e.text)
   const sentence = lastDeaf?.kind === 'deaf' ? lastDeaf.text : undefined
   const confirmedGlosses = lastDeaf?.kind === 'deaf' ? (lastDeaf.confirmed ?? []).map((c) => c.gloss) : []
+  const captionId = lastDeaf?.id
+  const confirmId = lastDeaf?.kind === 'deaf' ? lastDeaf.confirmId : undefined
+  const pickedKey = confirmedGlosses.join('\n')
+
+  // 서버가 실제로 같이 저장할 정보. 문장이 바뀌면 다시 받고, 실패하면 화면에서 만든 정보를 씀
+  const key = JSON.stringify([sessionId, captionId, confirmId, sentence, pickedKey])
+  const [fetched, setFetched] = useState<{ key: string; data: FeedbackContext } | null>(null)
+  useEffect(() => {
+    if (!open || !sessionId) return
+    let stale = false
+    getFeedbackContext(
+      { sessionId, ...(captionId ? { captionId } : {}), ...(confirmId ? { confirmId } : {}) },
+      { sentence, picked: pickedKey ? pickedKey.split('\n') : [] },
+    ).then(
+      (data) => {
+        if (!stale) setFetched({ key, data })
+      },
+      () => {}, // 화면 정보 그대로
+    )
+    return () => {
+      stale = true
+    }
+  }, [open, sessionId, captionId, confirmId, sentence, pickedKey, key])
+  const server = fetched?.key === key ? fetched.data : null
+
+  const picked = server ? (server.confirmation?.picked ?? []) : confirmedGlosses
+  const outcome = server?.confirmation?.outcome
   const confirmResult =
-    confirmedGlosses.length > 0
-      ? `농인이 ${confirmedGlosses.map((g) => `${g}${eulReul(g)}`).join(', ')} 고름`
-      : null
+    picked.length > 0
+      ? `농인이 ${picked.map((g) => `${g}${eulReul(g)}`).join(', ')} 고름`
+      : outcome === 'none_matched'
+        ? '농인이 "다시 할게요"를 고름'
+        : outcome === 'timeout'
+          ? '시간 안에 고르지 않음'
+          : null
+  const shownSentence = server ? server.sentence : sentence && maskSensitive(sentence)
+  const candidates = (server?.confirmation?.candidates ?? [])
+    .map((words) => words.map((c) => `${c.gloss} ${Math.round(c.score * 100)}%`).join(', '))
+    .filter(Boolean)
 
   const send = async () => {
     const body: FeedbackRequest = {
@@ -81,10 +116,18 @@ export default function FeedbackPanel({ open, onClose }: { open: boolean; onClos
       <section className={styles.attach} aria-label="같이 보내는 정보">
         <h3 className={styles.attachTitle}>같이 보내는 정보</h3>
         <dl className={styles.list}>
-          {sentence && (
+          {shownSentence && (
             <>
               <dt>관련 문장</dt>
-              <dd>{maskSensitive(sentence)}</dd>
+              <dd>{shownSentence}</dd>
+            </>
+          )}
+          {candidates.length > 0 && (
+            <>
+              <dt>인식 후보</dt>
+              {candidates.map((c, i) => (
+                <dd key={i}>{c}</dd>
+              ))}
             </>
           )}
           {confirmResult && (

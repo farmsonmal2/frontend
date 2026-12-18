@@ -10,11 +10,12 @@ import { AuthError, isLoggedIn, logout, realApi } from './api'
 import { fmtReceived } from '../../components/admin/format'
 import styles from './Patches.module.css'
 
-type Tab = Extract<PatchStatus, 'ready' | 'eval_failed' | 'needs_input'>
+type Tab = Extract<PatchStatus, 'ready' | 'eval_failed' | 'needs_input' | 'applied'>
 const TABS: { status: Tab; label: string }[] = [
   { status: 'ready', label: '승인 대기' },
   { status: 'eval_failed', label: '시험 실패' },
   { status: 'needs_input', label: '사람 확인 필요' },
+  { status: 'applied', label: '적용됨' },
 ]
 
 type Lists = Record<Tab, PatchList>
@@ -39,6 +40,7 @@ export default function Patches() {
   const [error, setError] = useState<string | null>(null) // 목록 오류
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [rolledBack, setRolledBack] = useState<Record<string, string>>({}) // patchId → 되돌린 결과 문구
 
   const fail = useCallback((e: unknown, set: (m: string) => void) => {
     if (e instanceof AuthError) {
@@ -52,9 +54,9 @@ export default function Patches() {
   // 목록 새로 불러오기 (처음, 승인·반려 뒤)
   const reload = useCallback(async () => {
     try {
-      const [ready, eval_failed, needs_input] = await Promise.all(TABS.map((t) => api.listPatches(t.status)))
+      const [ready, eval_failed, needs_input, applied] = await Promise.all(TABS.map((t) => api.listPatches(t.status)))
       setError(null)
-      setLists({ ready, eval_failed, needs_input })
+      setLists({ ready, eval_failed, needs_input, applied })
     } catch (e) {
       fail(e, setError)
     }
@@ -130,6 +132,26 @@ export default function Patches() {
     try {
       await api.reject(detail.patchId, reason)
       await done(`${detail.patchId}을(를) 반려했어요.`)
+    } catch (e) {
+      fail(e, setActionError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rollback = async () => {
+    if (!detail) return
+    const { patchId, skillId, baseVersion } = detail
+    const ok = window.confirm(
+      `${skillName(skillId)}을(를) ${baseVersion} 버전으로 되돌릴까요?\n이 패치 뒤에 적용한 변경도 함께 빠지고, 다음 상담부터 적용돼요.`,
+    )
+    if (!ok) return
+    setBusy(true)
+    setActionError(null)
+    try {
+      const r = await api.rollback(skillId, baseVersion)
+      const from = r.previousVersion ? ` (이전 ${r.previousVersion})` : ''
+      setRolledBack((m) => ({ ...m, [patchId]: `${r.version} 버전으로 되돌렸어요.${from}` }))
     } catch (e) {
       fail(e, setActionError)
     } finally {
@@ -240,6 +262,8 @@ export default function Patches() {
             error={actionError}
             onApprove={approve}
             onReject={reject}
+            onRollback={rollback}
+            rolledBack={rolledBack[detail.patchId]}
           />
         )}
       </main>

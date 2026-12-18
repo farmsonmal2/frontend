@@ -7,6 +7,7 @@ import type {
   PatchApproveResponse,
   PatchList,
   PatchStatus,
+  RollbackResponse,
 } from '../../types/contract'
 
 export class AuthError extends Error {}
@@ -25,6 +26,7 @@ export interface AdminApi {
   getPatch(patchId: string): Promise<Patch>
   approve(patchId: string, body: PatchApproveRequest): Promise<PatchApproveResponse>
   reject(patchId: string, reason: string): Promise<void>
+  rollback(skillId: string, version: string): Promise<RollbackResponse>
   /** skillId → 이름 (실패하면 빈 객체) */
   skillNames(): Promise<Record<string, string>>
 }
@@ -76,6 +78,8 @@ export const realApi: AdminApi = {
   async reject(id, reason) {
     await call(`/admin/patches/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { reason } })
   },
+  rollback: (skillId, version) =>
+    call<RollbackResponse>(`/admin/skills/${encodeURIComponent(skillId)}/rollback`, { method: 'POST', body: { version } }),
   async skillNames() {
     try {
       const r = await call<AdminSkillList>('/admin/skills')

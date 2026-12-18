@@ -117,6 +117,33 @@
   white-space: pre-line;
 }
 
+.section {
+  padding: 16px 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.section + .section {
+  margin-top: 12px;
+}
+
+.label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .ai {
   margin: 12px 0 0;
   color: var(--muted);

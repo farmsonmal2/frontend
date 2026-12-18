@@ -236,6 +236,9 @@ export interface ConfirmClosedPayload {
 export interface SummaryCardShowPayload {
   text: string;
   clips: Clip[];
+  topics?: string[]; // 신청한 것
+  docs?: string[]; // 필요한 서류
+  next?: string[]; // 다음에 할 일
 }
 
 // ───────── 5.6 태블릿 → 서버 ─────────
@@ -365,6 +368,23 @@ export interface FeedbackRequest {
   source: "monitor_web";
   text: string;
   refs?: { captionId?: string; confirmId?: string };
+}
+// GET /api/feedback/context: 제안에 같이 갈 정보 (개인정보는 서버가 가려서 줌)
+export interface FeedbackContext {
+  sentence?: string;
+  confirmation?: {
+    confirmId: string;
+    candidates: { gloss: string; score: number }[][]; // 단어마다 후보 목록
+    outcome?: ConfirmOutcome;
+    picked: string[];
+  };
+}
+// POST /api/admin/skills/{skillId}/rollback
+export interface RollbackResponse {
+  skillId: string;
+  version: string;
+  previousVersion?: string;
+  deployState: "deployed";
 }
 export interface FeedbackResponse {
   feedbackId: string;
