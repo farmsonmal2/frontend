@@ -1,4 +1,4 @@
-// 손 모양(21점)을 만드는 공용 코드. make-mock-kp.ts(가짜 데이터)와 refine-kp.ts(정제본)가 같이 씀
+// 손 모양(21점)을 만드는 공용 코드. make-mock-kp.ts(가짜 데이터)와 make-sign-kp.ts(시연용 수어)가 같이 씀
 export const smooth = (t: number) => t * t * (3 - 2 * t)
 export const mix = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 

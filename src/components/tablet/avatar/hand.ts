@@ -50,13 +50,17 @@ function bend(d: THREE.Vector3, prev: THREE.Vector3, palmar: THREE.Vector3, max:
   return out
 }
 
-// 검지~새끼의 가운데 + 끝마디가 palm 쪽으로 꺾인 각의 평균. 음수면 손등 쪽
+// 검지~새끼의 가운데 + 끝마디가 palm 쪽으로 꺾인 각의 평균. 음수면 손등 쪽.
+// 마디마다 따로 부호를 정해 더함. 첫 마디와 끝마디를 한 번에 비교하면 90도 넘게 접힌 손(주먹)의 부호가 뒤집힘
 function curl(source: THREE.Vector3[], palm: THREE.Vector3) {
   let sum = 0
   for (const mcp of [5, 9, 13, 17]) {
+    // 경첩축은 손바닥 뼈(손목 → 뿌리) 기준으로 고정. 이 축으로 +면 손바닥 쪽
+    const hinge = source[mcp].clone().sub(source[0]).cross(palm).normalize()
     const dirs = [0, 1, 2].map((k) => source[mcp + k + 1].clone().sub(source[mcp + k]).normalize())
-    const sign = Math.sign(dirs[2].clone().sub(dirs[0]).dot(palm))
-    sum += sign * dirs[0].angleTo(dirs[2])
+    for (const k of [1, 2]) {
+      sum += Math.atan2(dirs[k - 1].clone().cross(dirs[k]).dot(hinge), dirs[k - 1].dot(dirs[k]))
+    }
   }
   return sum / 4
 }
@@ -66,7 +70,7 @@ export function buildHand(source: THREE.Vector3[], right: boolean, length: numbe
   // 손바닥 좌표: x 손가락 쪽, s 엄지 쪽, n 손바닥 쪽
   const x = source[5].clone().add(source[9]).add(source[13]).add(source[17]).multiplyScalar(0.25).sub(wrist).normalize()
   const s = across(source[5].clone().sub(source[17]), x)
-  const n = right ? x.clone().cross(s) : s.clone().cross(x)
+  const n = right ? s.clone().cross(x) : x.clone().cross(s)
   // 손가락이 손등 쪽으로 크게 꺾여 있으면 사람 손이 아니므로, 깊이 값이 틀려 앞뒤가 뒤집힌 것으로 봄
   if (curl(source, n) < rad(FLIPPED)) n.negate()
   const data = (from: number, to: number) => source[to].clone().sub(source[from]).normalize()
