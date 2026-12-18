@@ -1,7 +1,7 @@
 // 서버 없이 쓰는 가짜 서버 (?mock=1). frontend-contract.md 11절 순서.
 // 공무원 탭이 "서버" 역할(시나리오를 돌림), 태블릿 탭은 BroadcastChannel로 같은 쪽지를 받고
 // confirm.pick을 공무원 탭으로 돌려보낸다. 받은 쪽지는 진짜 소켓과 같은 handleMessage로 들어간다.
-import { sessionActions } from '../store/session'
+import { NORMAL_SPEED, sessionActions } from '../store/session'
 import type {
   ClientEventType,
   ClientToServerEvents,
@@ -23,7 +23,7 @@ import {
   hospitalRegisterCards,
   hospitalSkill,
 } from './officerFixtures'
-import { fixtureConfirm, fixtureConfirmOther, fixtureSign } from './tabletFixtures'
+import { fixtureConfirm, fixtureConfirmOther, OFFICER, officerSign } from './tabletFixtures'
 
 // 시나리오는 backend/README.md의 시연 표. 창구 번호가 HP로 시작하면 병원(8~11번), 아니면 주민센터(1~7번)
 // 주민센터 mock은 오늘의 요약(summary-card)까지 켬. 실제 Skill 설정(SKILL.md)에는 아직 없음
@@ -268,25 +268,33 @@ export function startMock(role: Side, counter: string): MockTransport {
     }
   }
 
+  // 공무원 말: 자막과 수어. 태블릿에서 다 볼 때까지 기다림
+  async function officerSays({ text, glosses }: { text: string; glosses: string[] }, signal: AbortSignal) {
+    const sign = officerSign(++turnNo, text, glosses)
+    if (!(await sleep(1200, signal))) return false
+    const { utteranceId, turnId } = sign
+    emit('officer', 'speech.text', { clientUttId: `u-mock-${turnNo}`, utteranceId, turnId, text })
+    if (!(await sleep(300, signal))) return false
+    emit('tablet', 'sign.play', sign)
+    return sleep(glosses.length ? sign.totalMs / NORMAL_SPEED + 800 : 2500, signal)
+  }
+
   async function playWelfare(signal: AbortSignal) {
+    if (!(await officerSays(OFFICER.ask, signal))) return
     // 1, 2. 되묻기 (2번은 다른 후보를 골라 문장이 고쳐짐)
     if (!(await ask(['장애인연금', '상담', '오다'], fixtureConfirm, (g) => `${g} 상담하러 왔어요.`, signal))) return
+    if (!(await officerSays(OFFICER.pension, signal))) return
     if (!(await ask(['장애인연금', '받다', '원하다'], fixtureConfirmOther, (g) => `${g}도 받고 싶어요.`, signal))) return
+    if (!(await officerSays(OFFICER.which, signal))) return
 
-    // 3. 서류 카드 + 공무원 답변 수어
+    // 3. 신청 방법 질문  4. 이미 확인한 단어는 다시 안 물음
     if (!(await say(['신청', '어떻게'], '어떻게 신청해요?', signal))) return
-    if (!(await sleep(800, signal))) return
-    emit('officer', 'doc.cards', { ...fixtureDocCards, turnId: `t-${turnNo}` })
-    if (!(await sleep(1500, signal))) return
-    const { utteranceId, text } = fixtureSign
-    const turnId = `t-${++turnNo}`
-    emit('officer', 'speech.text', { clientUttId: 'u-mock-1', utteranceId, turnId, text })
-    if (!(await sleep(300, signal))) return
-    emit('tablet', 'sign.play', { ...fixtureSign, turnId })
-    if (!(await sleep(9000, signal))) return // 수어 재생을 볼 시간
-
-    // 4. 이미 확인한 단어는 다시 안 물음  5. 짧은 대답
     if (!(await say(['장애인연금', '얼마', '받다'], '장애인연금은 얼마 받아요?', signal))) return
+    if (!(await officerSays(OFFICER.howMuch, signal))) return
+    emit('officer', 'doc.cards', { ...fixtureDocCards, turnId: `t-${turnNo + 1}` })
+    if (!(await officerSays(OFFICER.docs, signal))) return
+
+    // 5. 짧은 대답
     if (!(await say(['맞다'], '맞아요.', signal))) return
     if (!(await say(['모르다'], '몰라요.', signal))) return
 
@@ -300,7 +308,8 @@ export function startMock(role: Side, counter: string): MockTransport {
     emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
 
     // 7. 감사 (상담 종료는 공무원이 누름)
-    await say(['감사'], '감사합니다.', signal)
+    if (!(await say(['감사'], '감사합니다.', signal))) return
+    await officerSays(OFFICER.thanks, signal)
   }
 
   async function playHospital(signal: AbortSignal) {

@@ -17,31 +17,27 @@ export const hospitalSkill: SkillInfo = {
 const t = (h: number, m: number) => new Date(2026, 11, 18, h, m).getTime()
 
 export const fixtureLog: LogEntry[] = [
+  { kind: 'officer', id: 't-1', at: t(14, 1), text: '어떤 상담 원하세요?' },
   {
     kind: 'deaf',
     id: 'cap-1',
-    turnId: 't-1',
+    turnId: 't-2',
     at: t(14, 1),
     status: 'delivered',
     text: '장애인연금 상담하러 왔어요.',
     glosses: ['장애인연금', '상담', '오다'],
     confirmed: [{ gloss: '장애인연금', highRiskType: 'benefit' }],
   },
+  { kind: 'officer', id: 't-3', at: t(14, 2), text: '장애인연금 상담 원하세요?' },
   {
     kind: 'deaf',
     id: 'cap-2',
-    turnId: 't-2',
+    turnId: 't-4',
     at: t(14, 2),
     status: 'delivered',
     text: '장애수당도 받고 싶어요.',
     glosses: ['장애수당', '받다', '원하다'],
     confirmed: [{ gloss: '장애수당', highRiskType: 'benefit' }],
-  },
-  {
-    kind: 'officer',
-    id: 't-4',
-    at: t(14, 3),
-    text: '장애인연금은 신분증과 통장 사본을 가져와서 신청하세요.',
   },
 ]
 
@@ -90,15 +86,12 @@ const pensionDoc = (name: string, note?: string) => ({
   sourceRef: 'welfare-center/docs/disability-pension#구비서류',
 })
 export const fixtureDocCards: DocCardsPayload = {
-  turnId: 't-3',
+  turnId: 't-8',
   intent: { code: 'apply_disability_pension', label: '장애인연금 신청' },
   service: { serviceId: 'WLF00003249', name: '장애인연금' },
   cards: [
     pensionDoc('신분증'),
     pensionDoc('통장 사본', '본인 명의, 계좌 확인이 안 될 때만'),
-    pensionDoc('사회보장급여 신청서', '작성 서류'),
-    pensionDoc('소득·재산 신고서', '작성 서류'),
-    pensionDoc('금융정보 등 제공 동의서', '작성 서류, 본인과 배우자'),
   ],
   cached: false,
 }
@@ -126,6 +119,13 @@ const said = (turnId: string, text: string, time: string) => ({
   at: at(time),
 })
 
+const officerTurn = (turnId: string, text: string, time: string) => ({
+  turnId,
+  speaker: 'officer' as const,
+  text,
+  at: at(time),
+})
+
 export const fixtureJournal: Journal = {
   journalId: 'j-1',
   sessionId: 'S-demo',
@@ -138,14 +138,19 @@ export const fixtureJournal: Journal = {
   intent: { code: 'apply_disability_pension', label: '장애인연금 신청' },
   docs: fixtureDocCards.cards,
   turns: [
-    said('t-1', '장애인연금 상담하러 왔어요.', '14:01:10'),
-    said('t-2', '장애수당도 받고 싶어요.', '14:02:05'),
-    said('t-3', '어떻게 신청해요?', '14:03:00'),
-    { turnId: 't-4', speaker: 'officer', text: '장애인연금은 신분증과 통장 사본을 가져와서 신청하세요.', at: at('14:03:30') },
-    said('t-5', '장애인연금은 얼마 받아요?', '14:04:40'),
-    said('t-6', '맞아요.', '14:05:30'),
-    said('t-7', '몰라요.', '14:06:10'),
-    said('t-8', '감사합니다.', '14:08:30'),
+    officerTurn('t-1', '어떤 상담 원하세요?', '14:00:30'),
+    said('t-2', '장애인연금 상담하러 왔어요.', '14:01:10'),
+    officerTurn('t-3', '장애인연금 상담 원하세요?', '14:01:30'),
+    said('t-4', '장애수당도 받고 싶어요.', '14:02:05'),
+    officerTurn('t-5', '장애수당 말고 장애인연금이요?', '14:02:30'),
+    said('t-6', '어떻게 신청해요?', '14:03:00'),
+    said('t-7', '장애인연금은 얼마 받아요?', '14:03:40'),
+    officerTurn('t-8', '장애인연금 얼마 받는지 알려 드릴게요.', '14:04:00'),
+    officerTurn('t-9', '필요한 서류는 화면으로 보여 드릴게요.', '14:04:30'),
+    said('t-10', '맞아요.', '14:05:30'),
+    said('t-11', '몰라요.', '14:06:10'),
+    said('t-12', '감사합니다.', '14:08:10'),
+    officerTurn('t-13', '감사합니다.', '14:08:30'),
   ],
   confirmations: [
     { confirmId: 'c-1', outcome: 'confirmed', glosses: ['장애인연금'] },
