@@ -289,10 +289,10 @@ export function startMock(role: Side, counter: string): MockTransport {
 
     // 3. 신청 방법 질문  4. 이미 확인한 단어는 다시 안 물음
     if (!(await say(['신청', '어떻게'], '어떻게 신청해요?', signal))) return
-    if (!(await say(['장애인연금', '얼마', '받다'], '장애인연금은 얼마 받아요?', signal))) return
-    if (!(await officerSays(OFFICER.howMuch, signal))) return
     emit('officer', 'doc.cards', { ...fixtureDocCards, turnId: `t-${turnNo + 1}` })
     if (!(await officerSays(OFFICER.docs, signal))) return
+    if (!(await say(['장애인연금', '얼마', '받다'], '장애인연금은 얼마 받아요?', signal))) return
+    if (!(await officerSays(OFFICER.howMuch, signal))) return
 
     // 5. 짧은 대답
     if (!(await say(['맞다'], '맞아요.', signal))) return
