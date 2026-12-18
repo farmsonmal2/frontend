@@ -15,7 +15,15 @@ const PREVIEW_CARD_MS = 1500 // 되묻기 후보 미리보기 카드 시간. Can
 
 type Shown = { slot: number; card: string | null } | null
 
-export default function SignPlayer({ className }: { className?: string }) {
+// 요약 화면처럼 store의 sign.play 대신 직접 목록을 넘겨 재생할 때
+export interface OwnPlayback {
+  clips: Clip[]
+  run: number // 바뀔 때마다 처음부터 다시
+  onIndex: (i: number) => void
+  onEnd: () => void
+}
+
+export default function SignPlayer({ className, own }: { className?: string; own?: OwnPlayback }) {
   const sign = useSessionStore((s) => s.sign)
   const playing = useSessionStore((s) => s.phase === 'playing')
   const playRun = useSessionStore((s) => s.playRun)
@@ -40,8 +48,13 @@ export default function SignPlayer({ className }: { className?: string }) {
         : null,
     [previewCand],
   )
-  const isPreview = previewClips !== null
-  const clips = previewClips ?? (playing && sign && sign.clips.length > 0 ? sign.clips : null)
+  const isPreview = !own && previewClips !== null
+  const clips = own
+    ? own.clips.length > 0
+      ? own.clips
+      : null
+    : (previewClips ?? (playing && sign && sign.clips.length > 0 ? sign.clips : null))
+  const run = own ? own.run : playRun
   const video0 = useRef<HTMLVideoElement>(null)
   const video1 = useRef<HTMLVideoElement>(null)
   const [shown, setShown] = useState<Shown>(null)
@@ -81,7 +94,8 @@ export default function SignPlayer({ className }: { className?: string }) {
       if (index >= 0) vids[index % 2].pause()
       index = i
       isCard = false
-      if (!isPreview) sessionActions.setPlayIndex(i)
+      if (own) own.onIndex(i)
+      else if (!isPreview) sessionActions.setPlayIndex(i)
       preload(i + 1)
       if (failed[i]) return showCard(i)
       setShown({ slot: i % 2, card: null })
@@ -95,6 +109,7 @@ export default function SignPlayer({ className }: { className?: string }) {
 
     function next() {
       if (index + 1 < list.length) show(index + 1)
+      else if (own) own.onEnd()
       else if (isPreview) setShown(null)
       else sessionActions.finishPlay()
     }
@@ -137,7 +152,7 @@ export default function SignPlayer({ className }: { className?: string }) {
       }
       setShown(null)
     }
-  }, [clips, isPreview, playRun])
+  }, [clips, isPreview, run, own])
 
   const cls = (slot: number) =>
     `${styles.video} ${shown && !shown.card && shown.slot === slot ? styles.visible : ''}`

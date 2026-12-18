@@ -482,6 +482,26 @@ export const sessionActions = {
     set({ journal })
   },
 
+  // 요약 화면의 "처음 화면으로" (1분 뒤 자동으로도): 다음 상담 대기 상태로
+  backToStart() {
+    clearConfirmedTimer()
+    set({
+      phase: 'waiting',
+      sessionId: null,
+      startedAt: null,
+      endedAt: null,
+      sign: null,
+      playIndex: -1,
+      pendingSign: null,
+      confirm: null,
+      previewCandId: null,
+      picks: {},
+      pickedLabels: [],
+      turns: [],
+      summary: null,
+    })
+  },
+
   setSummary(summary: SummaryCardShowPayload) {
     if (!hasFeature(get().skill, 'summary-card')) return
     set({ summary })

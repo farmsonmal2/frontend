@@ -5,6 +5,7 @@ import Conversation from '../components/tablet/Conversation'
 import DevPanel from '../components/tablet/DevPanel'
 import Header from '../components/tablet/Header'
 import SignStage from '../components/tablet/SignStage'
+import SummaryView from '../components/tablet/SummaryView'
 import { selectTabletPhase, sessionActions, useSessionStore } from '../store/session'
 import { connect, disconnect, isFatalClose } from '../ws/socket'
 import styles from './Tablet.module.css'
@@ -16,6 +17,7 @@ export default function Tablet() {
   const mock = params.get('mock') === '1'
   const phase = useSessionStore(selectTabletPhase)
   const error = useSessionStore((s) => s.error)
+  const hasSummary = useSessionStore((s) => s.summary !== null)
 
   useEffect(() => {
     sessionActions.setCounter(counter)
@@ -50,7 +52,8 @@ export default function Tablet() {
             <p className={styles.big}>창구를 확인하고 있어요</p>
           </main>
         )}
-        {phase === 'ended' && (
+        {phase === 'ended' && hasSummary && <SummaryView />}
+        {phase === 'ended' && !hasSummary && (
           <main className={styles.center}>
             <p className={styles.big}>상담이 끝났어요. 이용해 주셔서 감사해요.</p>
           </main>

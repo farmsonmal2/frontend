@@ -16,6 +16,21 @@ import type { MockTransport, Side } from '../ws/socket'
 import { fixtureDocCards, fixtureJournal, fixtureSkill } from './officerFixtures'
 import { fixtureConfirm, fixtureSign } from './tabletFixtures'
 
+// mock은 오늘의 요약(summary-card)까지 켠 Skill
+const skill = { ...fixtureSkill, features: ['confirm', 'doc-guide', 'journal', 'summary-card'] }
+
+const summaryClip = (gloss: string) => ({
+  gloss,
+  kind: 'word' as const,
+  label: gloss,
+  clipUrl: `/media/clips/${gloss}.mp4`,
+  durationMs: 1200,
+})
+const SUMMARY = {
+  text: '신청한 것: 장애인연금\n필요한 서류: 신분증, 통장 사본(본인 이름으로 된 것)\n다음에 할 일: 공무원이 안내한 다음 단계를 따라 주세요.',
+  clips: ['장애인연금', '신청', '신분증', '통장', '사본', '가져오다'].map(summaryClip),
+}
+
 type Target = Side | 'both'
 const SIDES: Side[] = ['officer', 'tablet']
 const CONFIRM_TIMEOUT_MS = 15_000
@@ -55,6 +70,7 @@ export function startMock(role: Side, counter: string): MockTransport {
   let running: AbortController | null = null
   let waitingPick: { confirmId: string; resolve: (p: ConfirmPickPayload | null) => void } | null = null
   let journalTimer: ReturnType<typeof setTimeout> | undefined
+  let summaryTimer: ReturnType<typeof setTimeout> | undefined
   let helloTimer: ReturnType<typeof setTimeout> | undefined
 
   const post = (w: Wire) => channel.postMessage(w)
@@ -82,7 +98,7 @@ export function startMock(role: Side, counter: string): MockTransport {
     emit(r, 'hello', {
       role: r,
       counter: { counterId: counter, name: `○○동 주민센터 ${counterNo}번 창구` },
-      skill: fixtureSkill,
+      skill,
       ...(running && sessionId ? { activeSessionId: sessionId } : {}),
       peer: peer(),
       config: {
@@ -118,7 +134,7 @@ export function startMock(role: Side, counter: string): MockTransport {
     emit('both', 'session.started', {
       sessionId: sessionId!,
       counterId: counter,
-      skill: fixtureSkill,
+      skill,
       startedAt: Date.now(),
     })
 
@@ -266,6 +282,7 @@ export function startMock(role: Side, counter: string): MockTransport {
     running = null
     const id = sessionId
     emit('both', 'session.ended', { sessionId: id, reason, endedAt: Date.now(), turns: 2 })
+    summaryTimer = setTimeout(() => emit('tablet', 'module.summary-card.show', SUMMARY), 300)
     journalTimer = setTimeout(() => {
       emit('officer', 'journal.ready', { journalId: 'j-1', sessionId: id })
     }, 500)
@@ -339,6 +356,7 @@ export function startMock(role: Side, counter: string): MockTransport {
       window.removeEventListener('pagehide', onHide)
       clearTimeout(helloTimer)
       clearTimeout(journalTimer)
+      clearTimeout(summaryTimer)
       if (isServer) setJournalLoader(null)
       running?.abort()
       running = null
