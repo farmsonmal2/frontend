@@ -1,0 +1,26 @@
+.btn {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.holding {
+  background: var(--ok);
+}
+
+.btn:disabled {
+  background: var(--muted);
+  cursor: default;
+}

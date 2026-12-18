@@ -1,18 +1,27 @@
 import { create } from 'zustand'
 import type {
   CaptionShowPayload,
+  CaptionStatus,
   ConfirmClosedPayload,
   ConfirmItem,
   ConfirmPickPayload,
   ConfirmRequestPayload,
+  ConfirmStatusPayload,
+  DocCardsPayload,
   ErrorBody,
   HelloPayload,
+  Journal,
+  JournalReadyPayload,
   PeerStatus,
+  RecogPartialPayload,
+  RecogState,
+  RecogStatePayload,
   Role,
   SessionStartedPayload,
   SignPlayPayload,
   SkillInfo,
   Speaker,
+  SpeechTextPayload,
   SummaryCardShowPayload,
 } from '../types/contract'
 
@@ -26,6 +35,13 @@ export type TabletPhase =
   | 'offline'
   | 'ended'
 type StoredPhase = Exclude<TabletPhase, 'offline'>
+
+// Skill 기능 (hello / session.started의 skill.features). 없으면 기본값
+export type Feature = 'confirm' | 'doc-guide' | 'journal' | 'summary-card'
+export const DEFAULT_FEATURES: readonly string[] = ['confirm', 'doc-guide', 'journal']
+export function hasFeature(skill: SkillInfo | null, feature: Feature): boolean {
+  return (skill?.features ?? DEFAULT_FEATURES).includes(feature)
+}
 
 export type SocketState = 'connecting' | 'open' | 'closed'
 
@@ -44,6 +60,33 @@ export interface ActiveConfirm {
   startedAt: number // 받은 순간(Date.now). expiresAt은 쓰지 않음
 }
 
+// ── 공무원 화면 대화 기록 ──
+export interface DeafEntry {
+  kind: 'deaf'
+  id: string // captionId (같은 id면 덮어쓰기)
+  turnId: string
+  at: number // 받은 시각(epoch ms)
+  status: CaptionStatus
+  text?: string
+  glosses: string[]
+  confirmed?: CaptionShowPayload['confirmed']
+}
+export interface OfficerEntry {
+  kind: 'officer'
+  id: string // turnId
+  at: number
+  text: string
+}
+export type LogEntry = DeafEntry | OfficerEntry
+
+export interface ConfirmWait {
+  confirmId: string
+  captionId: string
+  itemCount: number
+  remainingMs: number // 받은 시점의 남은 시간. 화면은 receivedAt부터 직접 줄여서 표시
+  receivedAt: number
+}
+
 export interface SessionState {
   socket: SocketState
   role: Role | null
@@ -52,6 +95,8 @@ export interface SessionState {
   skill: SkillInfo | null
   peer: PeerStatus
   sessionId: string | null
+  startedAt: number | null // epoch ms
+  endedAt: number | null // epoch ms
 
   phase: StoredPhase
   sign: SignPlayPayload | null // 지금(또는 마지막) 수어 영상
@@ -66,6 +111,15 @@ export interface SessionState {
   turns: Turn[]
   summary: SummaryCardShowPayload | null
   error: ErrorBody | null
+
+  // 공무원 화면
+  recog: { state: RecogState; handsInFrame: boolean }
+  partial: RecogPartialPayload | null
+  confirmWait: ConfirmWait | null
+  log: LogEntry[]
+  docCards: DocCardsPayload | null
+  journalReady: JournalReadyPayload | null
+  journal: Journal | null
 }
 
 const initialState: SessionState = {
@@ -76,6 +130,8 @@ const initialState: SessionState = {
   skill: null,
   peer: { officer: false, tablet: false },
   sessionId: null,
+  startedAt: null,
+  endedAt: null,
   phase: 'waiting',
   sign: null,
   playIndex: -1,
@@ -87,6 +143,13 @@ const initialState: SessionState = {
   turns: [],
   summary: null,
   error: null,
+  recog: { state: 'idle', handsInFrame: true },
+  partial: null,
+  confirmWait: null,
+  log: [],
+  docCards: null,
+  journalReady: null,
+  journal: null,
 }
 
 export const useSessionStore = create<SessionState>(() => initialState)
@@ -99,6 +162,12 @@ let confirmedTimer: ReturnType<typeof setTimeout> | undefined
 function clearConfirmedTimer() {
   clearTimeout(confirmedTimer)
   confirmedTimer = undefined
+}
+
+function upsertLog(log: LogEntry[], entry: LogEntry): LogEntry[] {
+  const i = log.findIndex((e) => e.id === entry.id)
+  const next = i >= 0 ? log.map((e, k) => (k === i ? entry : e)) : [...log, entry]
+  return next.slice(-100)
 }
 
 function pushTurn(turns: Turn[], turn: Turn): Turn[] {
@@ -171,6 +240,8 @@ export const sessionActions = {
       sessionId: p.sessionId,
       counterId: p.counterId,
       skill: p.skill,
+      startedAt: p.startedAt,
+      endedAt: null,
       phase: 'idle',
       sign: null,
       playIndex: -1,
@@ -182,12 +253,28 @@ export const sessionActions = {
       turns: [],
       summary: null,
       error: null,
+      recog: { state: 'idle', handsInFrame: true },
+      partial: null,
+      confirmWait: null,
+      log: [],
+      docCards: null,
+      journalReady: null,
+      journal: null,
     })
   },
 
-  endSession() {
+  endSession(p?: { endedAt: number }) {
     clearConfirmedTimer()
-    set({ phase: 'ended', confirm: null, previewCandId: null, picks: {}, pendingSign: null })
+    set({
+      phase: 'ended',
+      endedAt: p?.endedAt ?? Date.now(),
+      confirm: null,
+      previewCandId: null,
+      picks: {},
+      pendingSign: null,
+      partial: null,
+      confirmWait: null,
+    })
   },
 
   // sign.play
@@ -223,6 +310,7 @@ export const sessionActions = {
 
   // confirm.request
   requestConfirm(p: ConfirmRequestPayload) {
+    if (!hasFeature(get().skill, 'confirm')) return
     const prev = get().confirm
     if (prev && prev.confirmId === p.confirmId) {
       // 같은 confirmId(재연결 복구): 창은 그대로, 타이머만 새 timeoutMs로 교체
@@ -303,13 +391,85 @@ export const sessionActions = {
   },
 
   // caption.show: 태블릿 대화 기록에는 전달된 농인 문장만
-  applyCaption(p: CaptionShowPayload) {
-    if ((p.status === 'delivered' || p.status === 'fallback') && p.text) {
-      set({ turns: pushTurn(get().turns, { id: p.captionId, speaker: 'deaf', text: p.text }) })
+  // 공무원 화면 기록에는 모든 status를 같은 captionId로 덮어쓰며 보관
+  // at: WS 봉투의 ts(epoch ms)를 넘긴다
+  applyCaption(p: CaptionShowPayload, at: number) {
+    const s = get()
+    const prev = s.log.find((e) => e.id === p.captionId)
+    const entry: DeafEntry = {
+      kind: 'deaf',
+      id: p.captionId,
+      turnId: p.turnId,
+      at: prev?.at ?? at,
+      status: p.status,
+      glosses: p.glosses,
+      ...(p.text !== undefined ? { text: p.text } : {}),
+      ...(p.confirmed ? { confirmed: p.confirmed } : {}),
+    }
+    set({
+      log: upsertLog(s.log, entry),
+      partial: s.partial?.captionId === p.captionId ? null : s.partial,
+      turns:
+        (p.status === 'delivered' || p.status === 'fallback') && p.text
+          ? pushTurn(s.turns, { id: p.captionId, speaker: 'deaf', text: p.text })
+          : s.turns,
+    })
+  },
+
+  applyRecogState(p: RecogStatePayload) {
+    set({ recog: { state: p.state, handsInFrame: p.handsInFrame } })
+  },
+
+  applyRecogPartial(p: RecogPartialPayload) {
+    set({ partial: p })
+  },
+
+  applyConfirmStatus(p: ConfirmStatusPayload) {
+    if (!hasFeature(get().skill, 'confirm')) return
+    if (p.state === 'waiting') {
+      set({
+        confirmWait: {
+          confirmId: p.confirmId,
+          captionId: p.captionId,
+          itemCount: p.itemCount,
+          remainingMs: p.remainingMs ?? 0,
+          receivedAt: Date.now(),
+        },
+      })
+    } else if (get().confirmWait?.confirmId === p.confirmId) {
+      set({ confirmWait: null })
     }
   },
 
+  // speech.text: 공무원이 자기 말을 확인. at: WS 봉투의 ts(epoch ms)
+  applySpeechText(p: SpeechTextPayload, at: number) {
+    const s = get()
+    const prev = s.log.find((e) => e.id === p.turnId)
+    const entry: OfficerEntry = {
+      kind: 'officer',
+      id: p.turnId,
+      at: prev?.at ?? at,
+      text: p.text,
+    }
+    set({ log: upsertLog(s.log, entry) })
+  },
+
+  // doc.cards: 같은 turnId면 교체. 다른 turnId면 가장 최근 것을 보여 줌
+  applyDocCards(p: DocCardsPayload) {
+    if (!hasFeature(get().skill, 'doc-guide')) return
+    set({ docCards: p })
+  },
+
+  applyJournalReady(p: JournalReadyPayload) {
+    set({ journalReady: p })
+  },
+
+  setJournal(journal: Journal | null) {
+    set({ journal })
+  },
+
   setSummary(summary: SummaryCardShowPayload) {
+    if (!hasFeature(get().skill, 'summary-card')) return
     set({ summary })
   },
 
@@ -326,4 +486,8 @@ export const sessionActions = {
 // ── 선택자 ──
 export function selectTabletPhase(s: SessionState): TabletPhase {
   return s.socket === 'closed' ? 'offline' : s.phase
+}
+
+export function useFeature(feature: Feature): boolean {
+  return useSessionStore((s) => hasFeature(s.skill, feature))
 }

@@ -1,0 +1,69 @@
+.row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.cam {
+  position: relative;
+  height: 136px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+
+.camSvg {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(-1);
+}
+
+.camTag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(27, 36, 48, 0.85);
+  color: #fff;
+  font-size: 14px;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.state {
+  margin: 4px 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.handsOut {
+  margin: 0;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 2px solid var(--warn);
+  border-radius: var(--radius);
+  color: var(--warn-text);
+  font-size: 15px;
+  font-weight: 500;
+}

@@ -1,0 +1,66 @@
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 16px;
+}
+
+.source {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ask {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.feedback {
+  width: 100%;
+  min-height: var(--touch-min);
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.feedback[aria-expanded='true'] {
+  background: var(--ink);
+  color: #fff;
+}

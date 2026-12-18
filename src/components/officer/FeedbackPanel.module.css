@@ -1,0 +1,133 @@
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px;
+  background: #fff;
+  overflow-y: auto;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.close {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: -8px -12px -8px 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.label {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.input {
+  min-height: 130px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.attach {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.attachTitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.list {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.list dt {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list dd {
+  margin: 0;
+}
+
+.mask {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.send,
+.cancel {
+  min-height: var(--touch-min);
+  border-radius: var(--radius);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.send {
+  flex: 1;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  color: #fff;
+}
+
+.send:disabled {
+  background: var(--muted);
+  border-color: var(--muted);
+  cursor: default;
+}
+
+.cancel {
+  padding: 0 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.foot {
+  margin: 0;
+  color: var(--ok);
+  font-size: 13px;
+}

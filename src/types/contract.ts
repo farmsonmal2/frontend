@@ -61,6 +61,8 @@ export interface SkillInfo {
   skillId: string;
   name: string;
   version: string;
+  // "doc-guide"(서류 카드) | "journal"(상담일지) | "summary-card"(오늘의 요약) | "confirm"(되묻기)
+  // 없으면 기본값 ["confirm", "doc-guide", "journal"]. 개선 제안은 항상 표시
   features?: string[];
 }
 export interface ConfirmItem {

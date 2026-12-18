@@ -1,0 +1,24 @@
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 24px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+}
+
+.panel button {
+  min-height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid #fff;
+  border-radius: var(--radius);
+  color: #fff;
+  cursor: pointer;
+}
+
+.panel button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+}

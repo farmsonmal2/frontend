@@ -1,0 +1,67 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 28px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.bar :focus-visible {
+  outline-color: #fff;
+}
+
+.brand {
+  font-size: 20px;
+}
+
+.where {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  color: #d9dfd8;
+  font-size: 15px;
+}
+
+.peer {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.on {
+  background: #6fcfb0;
+}
+
+.off {
+  background: #f0b98a;
+}
+
+.time {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  min-height: var(--touch-min);
+  padding: 0 22px;
+  background: transparent;
+  border: 1px solid #fff;
+  border-radius: var(--radius);
+  color: #fff;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #fff;
+  color: var(--ink);
+}

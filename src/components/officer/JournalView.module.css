@@ -1,0 +1,89 @@
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 28px 48px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+}
+
+.ai,
+.review {
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ai {
+  border: 2px solid var(--avatar);
+  color: var(--avatar);
+}
+
+.review {
+  border: 2px solid var(--warn);
+  color: var(--warn-text);
+}
+
+.when {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.wait {
+  margin: 24px 0 0;
+}
+
+.block {
+  margin-top: 28px;
+}
+
+.block h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.summary {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  line-height: 1.6;
+}
+
+.docs,
+.turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.docs li,
+.turns li {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.note,
+.who {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.who {
+  display: block;
+  margin-bottom: 2px;
+}
