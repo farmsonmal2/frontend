@@ -1,0 +1,20 @@
+:root {
+  --ink: #1b2430; /* 본문, 버튼 */
+  --paper: #eef1ec; /* 바탕 */
+  --signal: #f2c230; /* 되묻기와 그 결과 전용. 경고에 쓰지 마 */
+  --warn: #b4530a; /* 경고 테두리 (글자는 #8A3B00) */
+  --warn-text: #8a3b00;
+  --ok: #1f7a63; /* 통역 중, 전달됨 */
+  --avatar: #1b4e7a; /* 아바타, 링크, 선택됨 */
+  --line: #c9d0c8; /* 구분선 */
+  --muted: #4c5a55; /* 보조 글자 */
+  --font: 'IBM Plex Sans KR', sans-serif;
+  --font-number: 'Black Han Sans', sans-serif; /* 창구 번호만 */
+  --text-current: 32px; /* 태블릿 현재 문장, 700, 줄간 1.45 */
+  --text-confirm-title: 22px;
+  --text-confirm-btn: 21px;
+  --text-body: 17px;
+  --radius: 6px;
+  --touch-min: 48px;
+  --touch-confirm: 60px;
+}
