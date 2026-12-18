@@ -6,7 +6,6 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   // 서버 IP는 .env.local에서 읽음. VITE_ 접두사가 없어 브라우저 코드에는 안 들어감
   const env = loadEnv(mode, process.cwd(), '')
-  const agentHost = env.AGENT_HOST || 'localhost'
   const realtimeHost = env.REALTIME_HOST || 'localhost'
 
   return {
@@ -16,7 +15,8 @@ export default defineConfig(({ mode }) => {
       https: {},
       // HTTPS 화면에서 http/ws 서버를 부를 수 있게 개발 서버가 대신 넘김
       proxy: {
-        '/api': `http://${agentHost}:8081`,
+        // REST와 WS는 백엔드의 한 앱(8080)에서 같이 돎
+        '/api': `http://${realtimeHost}:8080`,
         '/ws': { target: `ws://${realtimeHost}:8080`, ws: true },
       },
     },

@@ -5,6 +5,8 @@ import { postFeedback } from '../../ws/socket'
 import { eulReul, maskSensitive } from '../common/format'
 import styles from './FeedbackPanel.module.css'
 
+const MAX_TEXT = 1000 // 서버 제한
+
 type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string }
 
 export default function FeedbackPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -64,11 +66,17 @@ export default function FeedbackPanel({ open, onClose }: { open: boolean; onClos
         ref={ref}
         className={styles.input}
         value={text}
+        maxLength={MAX_TEXT}
+        aria-describedby="feedback-left"
         onChange={(e) => {
           setText(e.target.value)
           if (status.kind === 'sent' || status.kind === 'error') setStatus({ kind: 'idle' })
         }}
       />
+
+      <p id="feedback-left" className={styles.left}>
+        {MAX_TEXT - text.length}자 남음
+      </p>
 
       <section className={styles.attach} aria-label="같이 보내는 정보">
         <h3 className={styles.attachTitle}>같이 보내는 정보</h3>

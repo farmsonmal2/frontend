@@ -95,7 +95,7 @@ export interface HelloPayload {
 }
 export type PeerStatusPayload = PeerStatus;
 export interface SessionStartPayload {
-  deviceType: "monitor_web";
+  deviceType: "monitor_web" | "glass"; // 우리는 monitor_web만 보냄
 }
 export interface SessionStartedPayload {
   sessionId: string;
@@ -124,6 +124,14 @@ export interface ClientAckPayload {
 }
 
 // ───────── 5.3 공무원 웹 → 서버 ─────────
+// 표정 값 (서버 스키마의 선택 필드)
+export interface KpExpr {
+  browUp: number;
+  browDown: number;
+  eyeWide: number;
+  headYaw: number;
+  headPitch: number;
+}
 export interface KpFramePayload {
   frameId: number;
   captureTs: number;
@@ -134,6 +142,7 @@ export interface KpFramePayload {
   rh?: number[]; // 길이 63
   pose: number[]; // 길이 75
   face?: number[]; // 길이 120
+  expr?: KpExpr;
 }
 export interface AudioStartPayload {
   clientUttId: string;
@@ -168,6 +177,8 @@ export interface CaptionShowPayload {
   speak: boolean;
   confirmId?: string;
   confirmed?: { gloss: string; highRiskType: HighRiskType }[];
+  mood?: "question" | "negation" | "negQuestion"; // 표정으로 본 문장 유형
+  moodConf?: "high" | "low";
 }
 export interface ConfirmStatusPayload {
   confirmId: string;
@@ -307,7 +318,24 @@ export type ErrorCode =
   | "CONFIRM_EXPIRED"
   | "JOURNAL_NOT_READY"
   | "BAD_MESSAGE"
-  | "FORBIDDEN";
+  | "FORBIDDEN"
+  | "UNAUTHORIZED"
+  | "COUNTER_NOT_FOUND"
+  | "REPLACED"
+  | "IDLE_TIMEOUT"
+  | "BAD_REQUEST"
+  | "BAD_EVENT_TYPE"
+  | "SESSION_NOT_FOUND"
+  | "EVAL_RUNNING"
+  | "EVAL_GATE_FAILED"
+  | "PATCH_NOT_READY"
+  | "PATCH_CONFLICT"
+  | "PATCH_SCOPE_DENIED"
+  | "MODEL_VOCAB_MISMATCH"
+  | "TOOL_NOT_ALLOWED"
+  | "UPSTREAM_TIMEOUT"
+  | "RATE_LIMITED"
+  | "INTERNAL";
 
 // ───────── 8. REST ─────────
 export interface Journal {
@@ -376,9 +404,12 @@ export interface Patch {
   evalRun?: {
     runId: string;
     status: EvalStatus;
-    accuracy: number;
-    highRiskRecall: number;
+    accuracy?: number;
+    highRiskRecall?: number;
+    fallbackCases?: number; // LLM 없이 대체 문장으로 채점한 문항 수
+    mock?: boolean; // true면 실시간 mock으로 낸 점수 (실제 성능 아님)
   };
+  newVersion?: string; // 승인해서 만든 버전
   needs: { type: string; gloss?: string; reason: string }[]; // 사람이 해야 할 일
   review: ("admin" | "interpreter")[];
   feedbackText?: string; // 공무원이 쓴 제안 원문 (올 예정인 선택 필드)
@@ -439,6 +470,7 @@ export interface KpFrame {
   rh?: number[];
   pose: number[];
   face?: number[];
+  expr?: KpExpr;
 }
 export interface KeypointSource {
   start(onFrame: (f: KpFrame) => void): Promise<void>;

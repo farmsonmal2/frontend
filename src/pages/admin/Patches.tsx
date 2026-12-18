@@ -5,7 +5,7 @@ import AdminHeader from '../../components/admin/AdminHeader'
 import LoginForm from '../../components/admin/LoginForm'
 import PatchDetail from '../../components/admin/PatchDetail'
 import { createMockAdminApi } from '../../mock/adminPatches'
-import type { Patch, PatchStatus } from '../../types/contract'
+import type { Patch, PatchList, PatchStatus } from '../../types/contract'
 import { AuthError, isLoggedIn, logout, realApi } from './api'
 import { fmtReceived } from '../../components/admin/format'
 import styles from './Patches.module.css'
@@ -17,7 +17,7 @@ const TABS: { status: Tab; label: string }[] = [
   { status: 'needs_input', label: '사람 확인 필요' },
 ]
 
-type Lists = Record<Tab, Patch[]>
+type Lists = Record<Tab, PatchList>
 
 function changeSummary(p: Patch): string {
   if (p.changes.length === 0) return '자동 변경 불가'
@@ -100,7 +100,7 @@ export default function Patches() {
     )
   }
 
-  const list = lists?.[tab] ?? []
+  const list = lists?.[tab].items ?? []
   const skillName = (id: string) => skillNames[id] ?? id
 
   const done = async (message: string) => {
@@ -170,7 +170,7 @@ export default function Patches() {
                 select(null)
               }}
             >
-              {t.label} {lists ? lists[t.status].length : ''}
+              {t.label} {lists ? lists[t.status].total : ''}
             </button>
           ))}
         </div>

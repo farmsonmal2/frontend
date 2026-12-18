@@ -21,7 +21,7 @@ export function logout() {
 }
 
 export interface AdminApi {
-  listPatches(status: PatchStatus): Promise<Patch[]>
+  listPatches(status: PatchStatus): Promise<PatchList> // total은 전체 개수, items는 첫 페이지
   getPatch(patchId: string): Promise<Patch>
   approve(patchId: string, body: PatchApproveRequest): Promise<PatchApproveResponse>
   reject(patchId: string, reason: string): Promise<void>
@@ -69,10 +69,7 @@ export async function login(username: string, password: string): Promise<void> {
 }
 
 export const realApi: AdminApi = {
-  async listPatches(status) {
-    const r = await call<PatchList>(`/admin/patches?status=${status}`)
-    return r.items
-  },
+  listPatches: (status) => call<PatchList>(`/admin/patches?status=${status}`),
   getPatch: (id) => call<Patch>(`/admin/patches/${encodeURIComponent(id)}`),
   approve: (id, body) =>
     call<PatchApproveResponse>(`/admin/patches/${encodeURIComponent(id)}/approve`, { method: 'POST', body }),

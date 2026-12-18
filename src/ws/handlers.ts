@@ -39,8 +39,9 @@ const fetchJournal: JournalLoader = async (sessionId) => {
     headers: { 'X-Device-Token': token },
   })
   if (res.ok) return (await res.json()) as Journal
-  if (res.status === 404) throw new Error(NOT_READY)
-  const body = (await res.json().catch(() => null)) as { message?: unknown } | null
+  const body = (await res.json().catch(() => null)) as { code?: unknown; message?: unknown } | null
+  // 404라도 아직 만드는 중일 때만 다시 시도. SESSION_NOT_FOUND 등은 서버 message를 보여 줌
+  if (body?.code === NOT_READY) throw new Error(NOT_READY)
   throw new Error(typeof body?.message === 'string' ? body.message : `HTTP ${res.status}`)
 }
 
@@ -58,7 +59,7 @@ async function fillJournal(sessionId: string) {
       if (still()) sessionActions.setJournal(journal)
       return
     } catch (e) {
-      // 404(JOURNAL_NOT_READY)는 잠깐 뒤 한 번만 다시
+      // JOURNAL_NOT_READY는 잠깐 뒤 한 번만 다시
       if (tryNo === 0 && e instanceof Error && e.message === NOT_READY) {
         await new Promise((r) => setTimeout(r, JOURNAL_RETRY_MS))
         if (!still()) return

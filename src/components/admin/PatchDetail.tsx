@@ -15,6 +15,8 @@ const OP_LABEL: Record<string, string> = {
 
 // 0~1이면 퍼센트로, 이미 퍼센트면 그대로
 const pct = (v: number) => Math.round(v <= 1 ? v * 100 : v)
+const score = (v: number | undefined) => (v === undefined ? '-' : `${pct(v)}%`)
+const below = (v: number | undefined, min: number) => v !== undefined && pct(v) < min
 
 const show = (v: unknown) =>
   Array.isArray(v) ? v.map(String).join(' ↔ ') : typeof v === 'string' ? v : JSON.stringify(v)
@@ -126,17 +128,20 @@ export default function PatchDetail({
       </div>
 
       <div className={styles.side}>
-        <h3 className={styles.h}>시험 결과</h3>
+        <h3 className={styles.h}>
+          시험 결과
+          {run?.mock && <span className={styles.mock}>모의 점수 · 실제 측정 아님</span>}
+        </h3>
         {run ? (
           <>
             <dl className={styles.eval}>
               <dt>문장 통역 정확도</dt>
-              <dd className={pct(run.accuracy) < MIN_ACCURACY ? styles.bad : undefined}>
-                {pct(run.accuracy)}% / {MIN_ACCURACY}%
+              <dd className={below(run.accuracy, MIN_ACCURACY) ? styles.bad : undefined}>
+                {score(run.accuracy)} / {MIN_ACCURACY}%
               </dd>
               <dt>고위험 단어 확인</dt>
-              <dd className={pct(run.highRiskRecall) < MIN_RECALL ? styles.bad : undefined}>
-                {pct(run.highRiskRecall)}% / {MIN_RECALL}%
+              <dd className={below(run.highRiskRecall, MIN_RECALL) ? styles.bad : undefined}>
+                {score(run.highRiskRecall)} / {MIN_RECALL}%
               </dd>
               <dt>새로 만든 시험</dt>
               <dd>{patch.evalCases.length}개</dd>

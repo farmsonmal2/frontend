@@ -75,7 +75,8 @@ export function createMockAdminApi(): AdminApi {
   return {
     async listPatches(status) {
       await wait()
-      return patches.filter((p) => p.status === status).map((p) => ({ ...p }))
+      const items = patches.filter((p) => p.status === status).map((p) => ({ ...p }))
+      return { items, page: 0, size: 20, total: items.length }
     },
     async getPatch(id) {
       await wait()
