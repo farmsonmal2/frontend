@@ -242,7 +242,7 @@ function pose(r: P, l: P): P[] {
   ]
 }
 
-// 얼굴 40점: 눈썹 왼 5·오른 5, 눈 왼 6·오른 6, 입술 16, 코끝, 턱끝 (contracts/face40.json의 묶음 순서를 가정)
+// 얼굴 40점: 눈썹 왼 5·오른 5, 눈 왼 6·오른 6, 입술 16, 코끝, 턱끝 (contracts/face40.json의 순서)
 function face(): P[] {
   // 코(640, 215) 기준으로 만든 뒤 작아진 머리 위치(코 640, 270)로 옮김
   const place = ([x, y, z]: P): P => [640 + (x - 640) * BODY, 270 + (y - 215) * BODY, z]
@@ -255,7 +255,15 @@ function face(): P[] {
   const points: P[] = [
     ...brow(668), ...brow(612),
     ...ring(668, 198, 12, 5, 6), ...ring(612, 198, 12, 5, 6),
-    ...ring(640, 250, 28, 9, 16),
+    // 바깥 입술 12점은 한쪽 입꼬리에서 윗입술 → 아랫입술 순, 안쪽 4점은 두 입꼬리·위·아래
+    ...Array.from({ length: 12 }, (_, i): P => {
+      const a = Math.PI + (i / 12) * Math.PI * 2
+      return [640 + Math.cos(a) * 28, 250 + Math.sin(a) * 9, -0.02]
+    }),
+    [615, 250, -0.02],
+    [665, 250, -0.02],
+    [640, 249, -0.02],
+    [640, 251, -0.02],
     [640, 215, -0.05],
     [640, 278, 0],
   ]
@@ -265,7 +273,6 @@ function face(): P[] {
 mkdirSync(OUT, { recursive: true })
 const startTs = Date.parse('2026-12-19T10:00:00+09:00')
 
-const index: Record<string, string> = {} // gloss → 파일 이름
 for (const [gloss, motion] of Object.entries(motions)) {
   const frames = Array.from({ length: FRAMES }, (_, i) => {
     const u = i / (FRAMES - 1)
@@ -298,7 +305,6 @@ for (const [gloss, motion] of Object.entries(motions)) {
   }
   const name = `${gloss}__P00__01.kp.json`
   writeFileSync(new URL(name, OUT), JSON.stringify(recording))
-  index[gloss] = name
   console.log(name, frames.length)
 }
-writeFileSync(new URL('index.json', OUT), JSON.stringify(index, null, 2) + '\n')
+// index.json은 실제 녹화를 연결해 두었으므로 덮어쓰지 않음. 가짜 파일은 /dev/avatar에서만 씀

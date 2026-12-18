@@ -8,6 +8,13 @@ const Z_SCALE = 0.4 // 몸·손 깊이 배율
 // 비율은 모두 어깨 너비(pose 11·12 거리) 기준이라 실제 데이터에서도 유지됨
 const HEAD_DIAMETER = 0.6
 const SMILE = 0.08 // 입꼬리를 올리는 정도
+// 얼굴 40점의 순서 (backend/contracts/face40.json): 눈썹 0~9, 눈 10~21, 입술 22~37, 코끝 38, 턱 39
+// 입술 안 순서: 바깥 12점(0 = 61번 입꼬리, 6 = 291번 입꼬리) 뒤에 안쪽 12~15 = 78, 308, 13(위), 14(아래)
+const LIPS = 22
+const MOUTH_LINE = [[0, 12], [1, 11], [13, 14], [5, 7], [6, 13]] // 왼 입꼬리 → 오른 입꼬리
+// 그리는 머리(반지름 기준)에서 눈 높이, 눈에서 입꼬리까지 거리
+const EYE_AT = 0.28
+const EYE_TO_MOUTH = 0.83
 const NECK_SHOW = 0.08 // 목둘레 앞쪽 위로 보이는 목
 const NECK_R = 0.135
 const NECK_BASE = 0.2 // 어깨 관절에서 목둘레까지 높이
@@ -465,13 +472,17 @@ export function createAvatar(color: THREE.Color): Avatar {
     const face = f.face
     for (const m of faceMeshes) m.visible = !!face
     if (!face) return
-    // 귀 사이 거리로 잰 데이터 얼굴을 그리는 머리 크기에 맞춤
-    const fitFace = radius / (pose[7].distanceTo(pose[8]) / 2 || radius)
+    // 실제 얼굴은 귀 간격에 비해 위아래로 길어서, 눈~입꼬리 거리로 크기를 맞추고 눈 높이에 붙임
+    const at = (i: number) => toWorld(new THREE.Vector3(), face, i)
+    let eyeY = 0
+    for (let i = 10; i < 22; i++) eyeY += at(i).y / 12
+    const span = eyeY - (at(LIPS).y + at(LIPS + 6).y) / 2
+    const fitFace = span > 0 ? (EYE_TO_MOUTH * radius) / span : 1
     const unitSize = radius / HEAD_R
     const flat = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => {
-        const p = toWorld(new THREE.Vector3(), face, from + i)
-        return p.set(head.x + (p.x - earMid.x) * fitFace, head.y + (p.y - earMid.y) * fitFace, 0)
+        const p = at(from + i)
+        return p.set(head.x + (p.x - earMid.x) * fitFace, head.y + EYE_AT * radius + (p.y - eyeY) * fitFace, 0)
       })
     const onHead = (p: THREE.Vector3, lift = 0.002) => {
       const dx = (p.x - head.x) / radius
@@ -502,24 +513,23 @@ export function createAvatar(color: THREE.Color): Avatar {
       eye.scale.set(0.0095, 0.0135 * open, 0.005).multiplyScalar(unitSize)
     })
 
-    // 입: 윗입술과 아랫입술 가운데를 지나는 곡선 하나
-    const mouth = flat(22, 16)
-    const box = new THREE.Box3().setFromPoints(mouth)
-    const size = box.getSize(new THREE.Vector3())
-    const center = box.getCenter(new THREE.Vector3())
-    // 가로로 다섯 구간의 위아래 가운데를 이음 (점 번호 순서에 기대지 않음)
-    const line = [-0.5, -0.25, 0, 0.25, 0.5].map((k) => {
-      const x = center.x + size.x * k
-      const near = [...mouth].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).slice(0, 2)
+    // 입: 입꼬리·윗입술 안쪽 → 아랫입술 안쪽 가운데를 지나는 곡선 하나
+    const mouth = flat(LIPS, 16)
+    const width40 = mouth[0].distanceTo(mouth[6])
+    const line = MOUTH_LINE.map(([a, b], n) => {
+      const p = mouth[a].clone().add(mouth[b]).multiplyScalar(0.5)
       // 입꼬리만 아주 살짝 올림 (가운데 0, 양 끝이 입 너비의 8%)
-      return new THREE.Vector3(x, (near[0].y + near[1].y) / 2 + SMILE * size.x * (2 * k) ** 2, 0)
+      p.y += SMILE * width40 * ((n - 2) / 2) ** 2
+      return p
     })
-    // 다문 입술의 높이/너비(약 0.4)보다 클 때만 벌어짐
-    const open = THREE.MathUtils.clamp((size.y / (size.x || 1) - 0.45) / 0.35, 0, 1)
+    const center = line[2]
+    // 안쪽 입술(13·14) 사이가 벌어진 만큼 입을 연 것으로
+    const gap = Math.abs(mouth[14].y - mouth[15].y) / (width40 || 1)
+    const open = THREE.MathUtils.clamp((gap - 0.06) / 0.3, 0, 1)
     lips.set(line.map((p) => onHead(p)), () => 0.0038 * unitSize)
     opening.visible = open > 0
     onHead(opening.position.set(center.x, center.y - 0.006 * open, 0), 0)
-    opening.scale.set(size.x * 0.28, 0.011 * open * unitSize, 0.004)
+    opening.scale.set(width40 * 0.28, 0.011 * open * unitSize, 0.004)
   }
 
   return {

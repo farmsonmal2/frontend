@@ -14,11 +14,21 @@ import type {
 } from '../types/contract'
 import { handleMessage, setJournalLoader } from '../ws/handlers'
 import type { MockTransport, Side } from '../ws/socket'
-import { fixtureDocCards, fixtureJournal, fixtureSkill } from './officerFixtures'
-import { fixtureConfirm, fixtureSign } from './tabletFixtures'
+import {
+  fixtureDocCards,
+  fixtureJournal,
+  fixtureSkill,
+  hospitalDepartmentCards,
+  hospitalJournal,
+  hospitalRegisterCards,
+  hospitalSkill,
+} from './officerFixtures'
+import { fixtureConfirm, fixtureConfirmOther, fixtureSign } from './tabletFixtures'
 
-// mock은 오늘의 요약(summary-card)까지 켠 Skill
-const skill = { ...fixtureSkill, features: ['confirm', 'doc-guide', 'journal', 'summary-card'] }
+// 시나리오는 backend/README.md의 시연 표. 창구 번호가 HP로 시작하면 병원(8~11번), 아니면 주민센터(1~7번)
+// 주민센터 mock은 오늘의 요약(summary-card)까지 켬. 실제 Skill 설정(SKILL.md)에는 아직 없음
+const welfare = { ...fixtureSkill, features: ['confirm', 'doc-guide', 'journal', 'summary-card'] }
+const hospital = { ...hospitalSkill, features: ['confirm', 'doc-guide', 'journal'] }
 
 const summaryClip = (gloss: string) => ({
   gloss,
@@ -27,23 +37,27 @@ const summaryClip = (gloss: string) => ({
   clipUrl: `/media/clips/${gloss}.mp4`,
   durationMs: 1200,
 })
-// 서버(SummaryCard)와 같은 모양: text는 줄바꿈 없는 한 문단, 나눠 보여 줄 값이 따로 옴
+// 서버(SummaryCard)와 같은 규칙: 보낸 서류 카드와 Skill 문서의 글자만 씀. text는 줄바꿈 없는 한 문단
+const summaryDocs = fixtureDocCards.cards.map((c) => (c.note ? `${c.name} (${c.note})` : c.name))
+const NEXT = '가까운 읍·면·동 주민센터에 방문하거나 복지로 누리집에서 신청한다. 주소지가 아닌 주민센터에서도 된다.'
 const SUMMARY = {
-  text: '오늘 상담: 장애인연금 신청. 필요한 서류: 신분증, 통장 사본 (본인 이름으로 된 것). 다음에 할 일: 주소지 읍·면·동 주민센터에 방문해 신청한다.',
+  text: `오늘 상담: 장애인연금 신청. 필요한 서류: ${summaryDocs.join(', ')}. 다음에 할 일: ${NEXT}`,
   topics: ['장애인연금 신청'],
-  docs: ['신분증', '통장 사본 (본인 이름으로 된 것)'],
-  next: ['주소지 읍·면·동 주민센터에 방문해 신청한다.'],
+  docs: summaryDocs,
+  next: [NEXT],
   clips: ['장애인연금', '신청', '신분증', '통장', '사본', '가져오다'].map(summaryClip),
 }
 
 // GET /api/feedback/context 의 mock 응답. 문장과 고른 단어는 화면의 대화 기록에서 가져옴
 export function mockFeedbackContext(sentence?: string, picked: string[] = []): FeedbackContext {
   if (!sentence) return {}
+  if (picked.length === 0) return { sentence } // 되묻지 않은 문장
+  const asked = picked[0] === '장애수당' ? fixtureConfirmOther : fixtureConfirm
   return {
     sentence,
     confirmation: {
-      confirmId: fixtureConfirm.confirmId,
-      candidates: fixtureConfirm.items.map((it) => it.candidates.map(({ gloss, score }) => ({ gloss, score }))),
+      confirmId: asked.confirmId,
+      candidates: asked.items.map((it) => it.candidates.map(({ gloss, score }) => ({ gloss, score }))),
       outcome: 'confirmed',
       picked,
     },
@@ -53,8 +67,6 @@ export function mockFeedbackContext(sentence?: string, picked: string[] = []): F
 type Target = Side | 'both'
 const SIDES: Side[] = ['officer', 'tablet']
 const CONFIRM_TIMEOUT_MS = 15_000
-const DEAF_TURN = 't-1'
-const GLOSSES = ['장애인연금', '신청', '오다']
 
 type Wire =
   | { kind: 'who' } // 서버 → 탭들: 접속해 있으면 다시 알려 줘
@@ -84,6 +96,9 @@ export function startMock(role: Side, counter: string): MockTransport {
   const joined = new Set<Side>()
   const seqs: Record<Side, number> = { officer: 0, tablet: 0 }
   const counterNo = Number(counter.match(/(\d+)$/)?.[1] ?? 0)
+  const isHospital = counter.startsWith('HP') // 병원 QR = 병원 창구 주소
+  const skill = isHospital ? hospital : welfare
+  const counterName = isHospital ? `병원 원무 ${counterNo}번 창구` : `○○동 주민센터 ${counterNo}번 창구`
 
   let sessionId: string | null = null
   let running: AbortController | null = null
@@ -116,7 +131,7 @@ export function startMock(role: Side, counter: string): MockTransport {
   function sendHello(r: Side) {
     emit(r, 'hello', {
       role: r,
-      counter: { counterId: counter, name: `○○동 주민센터 ${counterNo}번 창구` },
+      counter: { counterId: counter, name: counterName },
       skill,
       ...(running && sessionId ? { activeSessionId: sessionId } : {}),
       peer: peer(),
@@ -148,143 +163,168 @@ export function startMock(role: Side, counter: string): MockTransport {
     })
   }
 
-  // 11절 순서. 중간에 sleep이 false(중단)면 바로 끝낸다.
+  // 시연 표의 순서대로. 중간에 sleep이 false(중단)면 바로 끝낸다.
+  let captionNo = 0
+  let turnNo = 0
+  let confirmNo = 0
+
+  // 손을 움직여 단어가 차례로 잡히는 구간. 중단되면 false
+  async function signing(captionId: string, glosses: string[], signal: AbortSignal) {
+    emit('officer', 'recog.state', { state: 'signing', handsInFrame: true })
+    for (let i = 1; i <= glosses.length; i++) {
+      if (!(await sleep(700, signal))) return false
+      emit('officer', 'recog.partial', { captionId, glosses: glosses.slice(0, i) })
+    }
+    if (!(await sleep(700, signal))) return false
+    emit('officer', 'recog.state', { state: 'processing', handsInFrame: true })
+    return true
+  }
+
+  function deliver(
+    captionId: string,
+    turnId: string,
+    text: string,
+    glosses: string[],
+    confirmed?: { confirmId: string; gloss: string },
+  ) {
+    emit('both', 'caption.show', {
+      captionId,
+      turnId,
+      direction: 'deaf_to_officer',
+      status: 'delivered',
+      text,
+      glosses,
+      speak: true,
+      ...(confirmed
+        ? { confirmId: confirmed.confirmId, confirmed: [{ gloss: confirmed.gloss, highRiskType: 'benefit' as const }] }
+        : {}),
+    })
+    emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
+  }
+
+  // 되묻지 않는 문장
+  async function say(glosses: string[], text: string, signal: AbortSignal) {
+    const captionId = `cap-${++captionNo}`
+    const turnId = `t-${++turnNo}`
+    if (!(await sleep(2500, signal))) return false
+    if (!(await signing(captionId, glosses, signal))) return false
+    if (!(await sleep(500, signal))) return false
+    deliver(captionId, turnId, text, glosses)
+    return true
+  }
+
+  // 되묻는 문장: 첫 단어를 태블릿에서 고르게 하고, 고른 단어로 문장을 만듦
+  async function ask(
+    glosses: string[],
+    request: typeof fixtureConfirm,
+    sentence: (gloss: string) => string,
+    signal: AbortSignal,
+  ) {
+    const turnId = `t-${++turnNo}`
+    const { candidates } = request.items[0]
+    for (;;) {
+      const captionId = `cap-${++captionNo}`
+      const confirmId = `c-${++confirmNo}`
+      const status = { confirmId, captionId, itemCount: request.items.length }
+      const caption = { captionId, turnId, direction: 'deaf_to_officer' as const, glosses, speak: false, confirmId }
+
+      if (!(await sleep(1500, signal))) return false
+      if (!(await signing(captionId, glosses, signal))) return false
+
+      // 태블릿에는 confirm.request, 공무원에게는 verifying + waiting
+      emit('tablet', 'confirm.request', {
+        ...request,
+        confirmId,
+        captionId,
+        timeoutMs: CONFIRM_TIMEOUT_MS,
+        expiresAt: Date.now() + CONFIRM_TIMEOUT_MS,
+      })
+      emit('officer', 'caption.show', { ...caption, status: 'verifying' })
+      emit('officer', 'confirm.status', { ...status, state: 'waiting', remainingMs: CONFIRM_TIMEOUT_MS })
+
+      const got = await waitForPick(confirmId, signal)
+      if (!got) return false
+      const outcome = got === 'timeout' ? 'timeout' : got.noneMatched ? 'none_matched' : 'confirmed'
+      emit('tablet', 'confirm.closed', { confirmId, outcome })
+      emit('officer', 'confirm.status', { ...status, state: 'closed', outcome })
+
+      if (got !== 'timeout' && !got.noneMatched) {
+        const gloss = candidates.find((c) => c.candId === got.picks[0]?.candId)?.gloss ?? candidates[0].gloss
+        if (!(await sleep(300, signal))) return false
+        deliver(captionId, turnId, sentence(gloss), [gloss, ...glosses.slice(1)], { confirmId, gloss })
+        return true
+      }
+
+      // 시간 초과·"다시 할게요": 전달하지 않음
+      if (!(await sleep(300, signal))) return false
+      emit('both', 'caption.show', { ...caption, status: 'withheld' })
+      emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
+      if (got === 'timeout') return true // 다음 장면으로
+      emit('both', 'retry.request', {
+        captionId,
+        reason: 'NONE_MATCHED',
+        message: '다시 한 번 수어로 말해 주세요.',
+      })
+    }
+  }
+
+  async function playWelfare(signal: AbortSignal) {
+    // 1, 2. 되묻기 (2번은 다른 후보를 골라 문장이 고쳐짐)
+    if (!(await ask(['장애인연금', '상담', '오다'], fixtureConfirm, (g) => `${g} 상담하러 왔어요.`, signal))) return
+    if (!(await ask(['장애인연금', '받다', '원하다'], fixtureConfirmOther, (g) => `${g}도 받고 싶어요.`, signal))) return
+
+    // 3. 서류 카드 + 공무원 답변 수어
+    if (!(await say(['신청', '어떻게'], '어떻게 신청해요?', signal))) return
+    if (!(await sleep(800, signal))) return
+    emit('officer', 'doc.cards', { ...fixtureDocCards, turnId: `t-${turnNo}` })
+    if (!(await sleep(1500, signal))) return
+    const { utteranceId, text } = fixtureSign
+    const turnId = `t-${++turnNo}`
+    emit('officer', 'speech.text', { clientUttId: 'u-mock-1', utteranceId, turnId, text })
+    if (!(await sleep(300, signal))) return
+    emit('tablet', 'sign.play', { ...fixtureSign, turnId })
+    if (!(await sleep(9000, signal))) return // 수어 재생을 볼 시간
+
+    // 4. 이미 확인한 단어는 다시 안 물음  5. 짧은 대답
+    if (!(await say(['장애인연금', '얼마', '받다'], '장애인연금은 얼마 받아요?', signal))) return
+    if (!(await say(['맞다'], '맞아요.', signal))) return
+    if (!(await say(['모르다'], '몰라요.', signal))) return
+
+    // 6. 애매한 동작: 재입력 안내
+    if (!(await sleep(2500, signal))) return
+    emit('officer', 'recog.state', { state: 'signing', handsInFrame: true })
+    if (!(await sleep(900, signal))) return
+    emit('officer', 'recog.state', { state: 'processing', handsInFrame: true })
+    if (!(await sleep(500, signal))) return
+    emit('both', 'retry.request', { captionId: `cap-${++captionNo}`, reason: 'RECOGNITION_LOW', message: '다시 해 주세요.' })
+    emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
+
+    // 7. 감사 (상담 종료는 공무원이 누름)
+    await say(['감사'], '감사합니다.', signal)
+  }
+
+  async function playHospital(signal: AbortSignal) {
+    // 9. 병원 어휘
+    if (!(await say(['신청', '원하다'], '신청하고 싶어요.', signal))) return
+    if (!(await sleep(800, signal))) return
+    emit('officer', 'doc.cards', hospitalRegisterCards)
+    // 10. 증상 전달, 진료과 안내
+    if (!(await say(['코감기', '심하다', '오다'], '코감기가 심해서 왔어요.', signal))) return
+    if (!(await sleep(800, signal))) return
+    emit('officer', 'doc.cards', hospitalDepartmentCards)
+    // 11. 감사
+    await say(['감사'], '감사합니다.', signal)
+  }
+
   async function play(signal: AbortSignal): Promise<void> {
+    captionNo = turnNo = confirmNo = 0
     emit('both', 'session.started', {
       sessionId: sessionId!,
       counterId: counter,
       skill,
       startedAt: Date.now(),
     })
-
-    let n = 1
-    let pick: ConfirmPickPayload
-    for (;;) {
-      const captionId = `cap-${n}`
-      const confirmId = `c-${n}`
-
-      if (!(await sleep(600, signal))) return
-      emit('officer', 'recog.state', { state: 'signing', handsInFrame: true })
-      for (let i = 1; i <= GLOSSES.length; i++) {
-        if (!(await sleep(700, signal))) return
-        emit('officer', 'recog.partial', { captionId, glosses: GLOSSES.slice(0, i) })
-      }
-      if (!(await sleep(700, signal))) return
-      emit('officer', 'recog.state', { state: 'processing', handsInFrame: true })
-
-      // 되묻기: 태블릿에는 confirm.request, 공무원에게는 verifying + waiting
-      emit('tablet', 'confirm.request', {
-        ...fixtureConfirm,
-        confirmId,
-        captionId,
-        timeoutMs: CONFIRM_TIMEOUT_MS,
-        expiresAt: Date.now() + CONFIRM_TIMEOUT_MS,
-      })
-      emit('officer', 'caption.show', {
-        captionId,
-        turnId: DEAF_TURN,
-        direction: 'deaf_to_officer',
-        status: 'verifying',
-        glosses: GLOSSES,
-        speak: false,
-        confirmId,
-      })
-      emit('officer', 'confirm.status', {
-        confirmId,
-        captionId,
-        state: 'waiting',
-        itemCount: fixtureConfirm.items.length,
-        remainingMs: CONFIRM_TIMEOUT_MS,
-      })
-
-      const got = await waitForPick(confirmId, signal)
-      if (!got) return
-      if (got === 'timeout') {
-        // 시간 초과: confirm.closed(timeout) → confirm.status(closed) → caption.show(withheld)
-        emit('tablet', 'confirm.closed', { confirmId, outcome: 'timeout' })
-        emit('officer', 'confirm.status', {
-          confirmId,
-          captionId,
-          state: 'closed',
-          itemCount: fixtureConfirm.items.length,
-          outcome: 'timeout',
-        })
-        emit('both', 'caption.show', {
-          captionId,
-          turnId: DEAF_TURN,
-          direction: 'deaf_to_officer',
-          status: 'withheld',
-          glosses: GLOSSES,
-          speak: false,
-          confirmId,
-        })
-        emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
-        return
-      }
-      pick = got
-
-      const outcome = pick.noneMatched ? 'none_matched' : 'confirmed'
-      emit('tablet', 'confirm.closed', { confirmId, outcome })
-      emit('officer', 'confirm.status', {
-        confirmId,
-        captionId,
-        state: 'closed',
-        itemCount: fixtureConfirm.items.length,
-        outcome,
-      })
-      if (!pick.noneMatched) break
-
-      // "다시 할게요": 전달하지 않고 다시 해 달라고 한 뒤 처음부터 다시
-      if (!(await sleep(300, signal))) return
-      emit('both', 'caption.show', {
-        captionId,
-        turnId: DEAF_TURN,
-        direction: 'deaf_to_officer',
-        status: 'withheld',
-        glosses: GLOSSES,
-        speak: false,
-        confirmId,
-      })
-      emit('both', 'retry.request', {
-        captionId,
-        reason: 'NONE_MATCHED',
-        message: '다시 한 번 수어로 말해 주세요.',
-      })
-      emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
-      n += 1
-    }
-
-    // 고른 후보로 문장을 만들어 전달
-    const picked = fixtureConfirm.items[0].candidates.find((c) => c.candId === pick.picks[0]?.candId)
-    const gloss = picked?.gloss ?? fixtureConfirm.items[0].candidates[0].gloss
-    if (!(await sleep(300, signal))) return
-    emit('both', 'caption.show', {
-      captionId: `cap-${n}`,
-      turnId: DEAF_TURN,
-      direction: 'deaf_to_officer',
-      status: 'delivered',
-      text: fixtureConfirm.draftText.replace('장애인연금', gloss),
-      glosses: [gloss, ...GLOSSES.slice(1)],
-      speak: true,
-      confirmId: `c-${n}`,
-      confirmed: [{ gloss, highRiskType: 'benefit' }],
-    })
-    emit('officer', 'recog.state', { state: 'idle', handsInFrame: true })
-
-    if (!(await sleep(800, signal))) return
-    emit('officer', 'doc.cards', fixtureDocCards)
-
-    if (!(await sleep(1200, signal))) return
-    emit('officer', 'speech.text', {
-      clientUttId: 'u-mock-1',
-      utteranceId: fixtureSign.utteranceId,
-      turnId: fixtureSign.turnId,
-      text: fixtureSign.text,
-    })
-
-    if (!(await sleep(300, signal))) return
-    emit('tablet', 'sign.play', fixtureSign)
-    // sign.play까지만 자동. 상담 종료는 공무원이 session.end를 보낼 때만
+    await (isHospital ? playHospital(signal) : playWelfare(signal))
   }
 
   function begin() {
@@ -300,8 +340,8 @@ export function startMock(role: Side, counter: string): MockTransport {
     running.abort()
     running = null
     const id = sessionId
-    emit('both', 'session.ended', { sessionId: id, reason, endedAt: Date.now(), turns: 2 })
-    summaryTimer = setTimeout(() => emit('tablet', 'module.summary-card.show', SUMMARY), 300)
+    emit('both', 'session.ended', { sessionId: id, reason, endedAt: Date.now(), turns: turnNo })
+    if (!isHospital) summaryTimer = setTimeout(() => emit('tablet', 'module.summary-card.show', SUMMARY), 300)
     journalTimer = setTimeout(() => {
       emit('officer', 'journal.ready', { journalId: 'j-1', sessionId: id })
     }, 500)
@@ -357,7 +397,7 @@ export function startMock(role: Side, counter: string): MockTransport {
   sessionActions.setSocket('open')
   if (isServer) {
     // journal.ready를 받으면 REST 대신 목업 일지를 채움
-    setJournalLoader(async (id) => ({ ...fixtureJournal, sessionId: id }))
+    setJournalLoader(async (id) => ({ ...(isHospital ? hospitalJournal : fixtureJournal), sessionId: id }))
     joined.add('officer')
     post({ kind: 'who' }) // 먼저 열려 있던 태블릿이 다시 join 하게
     helloTimer = setTimeout(() => sendHello('officer'), 0)
