@@ -67,9 +67,9 @@ let pingSentAt = 0
 let offsets: number[] = []
 let offset = 0 // 서버 시각 - 내 시각 (ms)
 
-/** 서버 기준 시각 */
+/** 서버 기준 시각 (ms 정수. 보정값이 .5일 수 있는데 서버는 client.ack.shownAt을 정수만 받음) */
 export function serverNow(): number {
-  return Date.now() + offset
+  return Math.round(Date.now() + offset)
 }
 
 function addOffsetSample(sample: number) {
