@@ -1,0 +1,50 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+
+/* video와 canvas를 똑같이 맞추고 똑같이 반전해야 점이 손에 겹침 */
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+
+.tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(27, 36, 48, 0.85);
+  color: #fff;
+  font-size: 14px;
+}
+
+.btn {
+  min-height: var(--touch-min);
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.error {
+  margin: 0;
+  color: var(--warn-text);
+  font-size: 15px;
+}

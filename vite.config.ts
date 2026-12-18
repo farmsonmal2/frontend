@@ -10,6 +10,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), basicSsl()],
+    // src/vendor/device-web의 MediaPipe Worker (module worker)
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] },
     server: {
       host: true, // 태블릿 접속용
       https: {},

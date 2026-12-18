@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSessionStore } from '../../store/session'
 import type { WordGuess } from '../../types/contract'
 import { send } from '../../ws/socket'
+import ReplayControl from './ReplayControl'
 import styles from './TestPanel.module.css'
 
 // 되묻기 시험용: 장애인연금 0.612 / 장애수당 0.301 (startMs·endMs는 임의 값)
@@ -75,6 +76,7 @@ export default function TestPanel() {
           문장 보내기
         </button>
       </form>
+      <ReplayControl active={active} />
       {!active && <p className={styles.note}>상담을 시작하면 보낼 수 있어요.</p>}
     </section>
   )

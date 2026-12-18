@@ -1,32 +1,8 @@
 .row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
-}
-
-.cam {
-  position: relative;
-  height: 136px;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--ink);
-}
-
-.camSvg {
-  width: 100%;
-  height: 100%;
-  transform: scaleX(-1);
-}
-
-.camTag {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(27, 36, 48, 0.85);
-  color: #fff;
-  font-size: 14px;
 }
 
 .status {

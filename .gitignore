@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# MediaPipe wasm·모델 (npm run mediapipe로 받음)
+public/mediapipe
