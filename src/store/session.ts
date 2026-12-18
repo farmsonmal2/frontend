@@ -40,6 +40,7 @@ type StoredPhase = Exclude<TabletPhase, 'offline'>
 export type Feature = 'confirm' | 'doc-guide' | 'journal' | 'summary-card'
 export const DEFAULT_FEATURES: readonly string[] = ['confirm', 'doc-guide', 'journal']
 export function hasFeature(skill: SkillInfo | null, feature: Feature): boolean {
+  if (feature === 'confirm') return true // 되묻기는 명세상 항상 켜져 있음
   return (skill?.features ?? DEFAULT_FEATURES).includes(feature)
 }
 
@@ -310,7 +311,6 @@ export const sessionActions = {
 
   // confirm.request
   requestConfirm(p: ConfirmRequestPayload) {
-    if (!hasFeature(get().skill, 'confirm')) return
     const prev = get().confirm
     if (prev && prev.confirmId === p.confirmId) {
       // 같은 confirmId(재연결 복구): 창은 그대로, 타이머만 새 timeoutMs로 교체
@@ -425,7 +425,6 @@ export const sessionActions = {
   },
 
   applyConfirmStatus(p: ConfirmStatusPayload) {
-    if (!hasFeature(get().skill, 'confirm')) return
     if (p.state === 'waiting') {
       set({
         confirmWait: {

@@ -63,6 +63,7 @@ export interface SkillInfo {
   version: string;
   // "doc-guide"(서류 카드) | "journal"(상담일지) | "summary-card"(오늘의 요약) | "confirm"(되묻기)
   // 없으면 기본값 ["confirm", "doc-guide", "journal"]. 개선 제안은 항상 표시
+  // "confirm"은 features에 없어도 항상 켜져 있음(끌 수 없음)
   features?: string[];
 }
 export interface ConfirmItem {

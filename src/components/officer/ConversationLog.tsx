@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useFeature, useSessionStore, type ConfirmWait, type DeafEntry, type LogEntry } from '../../store/session'
+import { useSessionStore, type ConfirmWait, type DeafEntry, type LogEntry } from '../../store/session'
 import { fmtClock } from '../common/format'
 import styles from './ConversationLog.module.css'
 
@@ -14,7 +14,6 @@ function Remaining({ wait }: { wait: ConfirmWait }) {
 }
 
 function DeafCard({ e, wait }: { e: DeafEntry; wait: ConfirmWait | null }) {
-  const confirmOn = useFeature('confirm')
   const waiting = wait?.captionId === e.id
   return (
     <li className={styles.card}>
@@ -33,7 +32,7 @@ function DeafCard({ e, wait }: { e: DeafEntry; wait: ConfirmWait | null }) {
         <>
           <p className={styles.text}>{e.text}</p>
           {e.status === 'fallback' && <p className={styles.note}>문장 다듬기 없이 전달됨</p>}
-          {confirmOn && e.confirmed && e.confirmed.length > 0 && (
+          {e.confirmed && e.confirmed.length > 0 && (
             <p className={styles.confirmed}>
               <span aria-hidden="true">✓ </span>농인 확인함 · {e.confirmed.map((c) => c.gloss).join(', ')}
             </p>
