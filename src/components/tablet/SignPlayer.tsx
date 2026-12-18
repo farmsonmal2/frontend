@@ -244,7 +244,7 @@ export default function SignPlayer({ className, own }: { className?: string; own
       <video ref={video1} className={cls(1)} muted playsInline preload="auto" aria-hidden="true" />
       {kit !== null && kit !== 'off' && (
         <div className={styles.kp}>
-          <kit.Stage segment={shown?.kp ?? null} speed={speed} onDone={(key) => avatarDone.current(key)} onFail={disable} />
+          <kit.Stage segment={shown?.kp ?? null} speed={speed} playKey={run} topInset={own ? 8 : 72} onDone={(key) => avatarDone.current(key)} onFail={disable} />
         </div>
       )}
       {shown?.kp?.recording.meta?.mock && <p className={styles.mock}>시연용 예시 동작</p>}

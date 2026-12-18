@@ -2,10 +2,19 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { KpFrame } from '../../../types/contract'
-import { createAvatar } from './skeleton'
+import { createAvatar, type Framing } from './skeleton'
+
+const FOV = 30
+// 화면 아래 끝보다 더 내려 그려 잘린 단면이 안 보이게 함 (좌우로 돌려도 가려지는 길이)
+const OVERHANG = 0.09
 
 // el 안에 캔버스를 만듦. WebGL을 못 열면 예외
-export function createScene(el: HTMLElement, onTick: (dtSec: number) => KpFrame | null) {
+// topInset: 화면 위에 버튼이 겹치는 높이(px). 머리가 가리지 않게 비워 둠
+export function createScene(
+  el: HTMLElement,
+  topInset: number,
+  onTick: (dtSec: number) => { frame: KpFrame; framing: Framing } | null,
+) {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   const css = getComputedStyle(el)
   const paper = new THREE.Color(css.getPropertyValue('--paper').trim())
@@ -41,17 +50,33 @@ export function createScene(el: HTMLElement, onTick: (dtSec: number) => KpFrame 
   avatar.group.visible = false
   scene.add(avatar.group)
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
-  camera.position.set(0, -0.05, 1.45) // 머리부터 허리까지, 손이 가운데쯤
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 20)
+  camera.position.set(0, 0, 1.5)
   const controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.set(0, -0.05, 0)
   controls.enableZoom = false
   controls.enablePan = false
   controls.minAzimuthAngle = -Math.PI / 5
   controls.maxAzimuthAngle = Math.PI / 5
-  controls.minPolarAngle = Math.PI * 0.42
-  controls.maxPolarAngle = Math.PI * 0.56
-  controls.update()
+  // 위아래로는 안 돌림: 눈높이가 수평이어야 아래 끝이 화면에 딱 맞음
+  controls.minPolarAngle = Math.PI / 2
+  controls.maxPolarAngle = Math.PI / 2
+
+  // 아래 끝(cut)은 화면 바닥에, 머리 위(top)는 위쪽 여백 바로 아래에 오게 카메라를 둠
+  let framing: Framing | null = null
+  const fit = () => {
+    if (!framing || !el.clientHeight) return
+    const { top, cut, centerX, frontZ, headZ, halfWidth } = framing
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+    const inset = Math.min(topInset / el.clientHeight, 0.3)
+    const distance = Math.max(
+      ((top - cut) / t + headZ * (1 - 2 * inset) + frontZ) / (2 - 2 * inset),
+      frontZ + halfWidth / (t * camera.aspect), // 좁은 화면에서는 손이 잘리지 않게 뒤로
+    )
+    const y = cut + t * (distance - frontZ)
+    camera.position.set(centerX, y, distance)
+    controls.target.set(centerX, y, 0)
+    controls.update()
+  }
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = el
@@ -59,6 +84,7 @@ export function createScene(el: HTMLElement, onTick: (dtSec: number) => KpFrame 
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    fit()
   }
   const observer = new ResizeObserver(resize)
   observer.observe(el)
@@ -69,9 +95,13 @@ export function createScene(el: HTMLElement, onTick: (dtSec: number) => KpFrame 
     // 탭을 벗어났다 오면 건너뛰지 않게 0.1초로 제한
     const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.1)
     last = now
-    const frame = onTick(dt)
-    if (!frame) return
-    avatar.update(frame)
+    const next = onTick(dt)
+    if (!next) return
+    if (next.framing !== framing) {
+      framing = next.framing
+      fit()
+    }
+    avatar.update(next.frame, framing.cut - OVERHANG)
     avatar.group.visible = true
     controls.update()
     renderer.render(scene, camera)

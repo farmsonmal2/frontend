@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { duration, sample, type KpRecording } from './kp'
 import { createScene } from './scene'
+import { measure } from './skeleton'
 import styles from './AvatarView.module.css'
 
 export default function AvatarView({
@@ -31,8 +32,9 @@ export default function AvatarView({
     let time = 0
     let run = play.current.run
     let index = -1
+    const framing = measure(recordings.flatMap((r) => r.frames)) // 구도는 처음 한 번만
     try {
-      return createScene(el, (dt) => {
+      return createScene(el, 8, (dt) => {
         const state = play.current
         if (state.run !== run) {
           run = state.run
@@ -47,7 +49,7 @@ export default function AvatarView({
           index = current.index
           state.onIndex?.(index)
         }
-        return current.frame
+        return { frame: current.frame, framing }
       })
     } catch {
       setFailed(true)

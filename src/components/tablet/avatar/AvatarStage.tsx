@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { BRIDGE_SEC, lerpFrame, sample, type KpRecording } from './kp'
 import { createScene } from './scene'
+import { measure, type Framing } from './skeleton'
 import type { KpFrame } from '../../../types/contract'
 import styles from './AvatarView.module.css'
 
@@ -13,18 +14,22 @@ export interface Segment {
 export default function AvatarStage({
   segment,
   speed,
+  playKey,
+  topInset,
   onDone,
   onFail,
 }: {
   segment: Segment | null
   speed: number
+  playKey: number // 재생 한 번마다 다름. 구도는 그 재생의 첫 단어로 정하고 고정
+  topInset: number
   onDone: (key: number) => void
   onFail: () => void // WebGL을 못 여는 기기
 }) {
   const host = useRef<HTMLDivElement>(null)
-  const props = useRef({ segment, speed, onDone, onFail })
+  const props = useRef({ segment, speed, playKey, onDone, onFail })
   useEffect(() => {
-    props.current = { segment, speed, onDone, onFail }
+    props.current = { segment, speed, playKey, onDone, onFail }
   })
 
   useEffect(() => {
@@ -35,9 +40,11 @@ export default function AvatarStage({
     let done = false
     let from: KpFrame | null = null
     let shownFrame: KpFrame | null = null
+    let framing: Framing | null = null
+    let framedFor: number | null = null
     try {
-      return createScene(el, (dt) => {
-        const { segment: seg, speed: rate, onDone: finish } = props.current
+      return createScene(el, topInset, (dt) => {
+        const { segment: seg, speed: rate, playKey: play, onDone: finish } = props.current
         if (!seg) {
           key = null
           shownFrame = null
@@ -63,12 +70,16 @@ export default function AvatarStage({
             finish(seg.key)
           }
         }
-        return shownFrame
+        if (!framing || framedFor !== play) {
+          framing = measure(rec.frames)
+          framedFor = play
+        }
+        return { frame: shownFrame, framing }
       })
     } catch {
       props.current.onFail()
     }
-  }, [])
+  }, [topInset])
 
   return (
     <div

@@ -68,9 +68,53 @@ function blob(balls: [THREE.Vector3, number][], dirs: THREE.Vector3[]): THREE.Bu
   return smooth
 }
 
+// 좌표 변환. 몸은 z에 Z_SCALE, 손은 화면 비율을 곱함
+function place(out: THREE.Vector3, f: KpFrame, src: number[], i: number, zScale = Z_SCALE, zBase = 0) {
+  return out.set((src[i * 3] - 0.5) * (f.frameW / f.frameH), -(src[i * 3 + 1] - 0.5), zBase - src[i * 3 + 2] * zScale)
+}
+
+// 화면에 담을 범위: 머리 위부터 아래쪽 팔꿈치(13·14) 밑 어깨 너비 10%까지
+export interface Framing {
+  top: number
+  cut: number // 화면 아래 끝
+  centerX: number
+  frontZ: number // 가슴 앞면 깊이 (아래 끝을 맞추는 기준)
+  headZ: number
+  halfWidth: number // 팔과 손이 벌어지는 폭의 절반
+}
+
+export function measure(frames: KpFrame[]): Framing {
+  const v = new THREE.Vector3()
+  const at = (f: KpFrame, i: number) => place(new THREE.Vector3(), f, f.pose, i)
+  const first = frames[0]
+  const [left, right] = [at(first, 11), at(first, 12)]
+  const width = left.distanceTo(right)
+  const mid = left.clone().add(right).multiplyScalar(0.5)
+  const radius = (HEAD_DIAMETER / 2) * width
+  const chin = mid.y + (NECK_BASE - NECK_DIP + NECK_SHOW) * width
+  let elbow = Infinity
+  let half = width * 0.625
+  for (const f of frames) {
+    for (const i of [13, 14]) elbow = Math.min(elbow, place(v, f, f.pose, i).y)
+    for (const i of [13, 14, 15, 16]) half = Math.max(half, Math.abs(place(v, f, f.pose, i).x - mid.x))
+    for (const hand of [f.lh, f.rh]) {
+      if (hand) for (let i = 0; i < 21; i++) half = Math.max(half, Math.abs(place(v, f, hand, i).x - mid.x))
+    }
+  }
+  return {
+    top: chin + radius * HEAD_TALL * 2.1, // 머리카락까지
+    cut: elbow - 0.1 * width,
+    centerX: mid.x,
+    frontZ: mid.z + 0.19 * width,
+    headZ: at(first, 7).add(at(first, 8)).z / 2 + radius * 0.5,
+    halfWidth: half + 0.03,
+  }
+}
+
 export interface Avatar {
   group: THREE.Group
-  update: (frame: KpFrame) => void
+  // floor: 몸통을 여기까지만 그림
+  update: (frame: KpFrame, floor?: number) => void
   dispose: () => void
 }
 
@@ -278,13 +322,13 @@ export function createAvatar(color: THREE.Color): Avatar {
 
   // 몸통 모양은 어깨·골반이 눈에 띄게 움직였을 때만 다시 만듦.
   // 목둘레에서 어깨, 허리로 내려가는 둥근 고리들을 이어 붙임
-  function setTorso(left: THREE.Vector3, right: THREE.Vector3, top: number) {
-    const next = [left.x, left.y, left.z, right.x, right.y, right.z, hipMid.x, hipMid.y, top]
+  function setTorso(left: THREE.Vector3, right: THREE.Vector3, top: number, floor: number) {
+    const next = [left.x, left.y, left.z, right.x, right.y, right.z, hipMid.x, floor, top]
     if (next.every((v, i) => Math.abs(v - torsoShape[i]) < 0.004)) return
     torsoShape.set(next)
     const w = left.distanceTo(right)
     const sy = shoulderMid.y
-    const bottom = hipMid.y - 0.14
+    const bottom = Math.min(floor, sy - 0.8 * w) - 0.2 * w // 모양의 끝. floor 아래는 그리지 않음
     // [반너비, 높이, 반깊이]: 목에서 어깨 끝으로 둥글게 내려가고 허리로 갈수록 좁아짐
     const profile = new THREE.CatmullRomCurve3(
       [
@@ -307,8 +351,14 @@ export function createAvatar(color: THREE.Color): Avatar {
     const tilt = (left.y - right.y) / (left.x - right.x || 1)
     const position: number[] = []
     const ring = new THREE.Vector3()
+    let rings = 0
+    let reached = false
     stops.forEach((u) => {
+      if (reached) return
       profile.getPointAt(Math.min(u, 1), ring)
+      reached = ring.y <= floor
+      if (reached) ring.y = floor
+      rings++
       const lower = THREE.MathUtils.smoothstep(u, 0, 0.35) // 아래로 갈수록 골반 중심, 살짝 각진 둥근 단면
       const cx = THREE.MathUtils.lerp(shoulderMid.x, hipMid.x, u)
       const cz = THREE.MathUtils.lerp(shoulderMid.z, hipMid.z, u)
@@ -322,7 +372,7 @@ export function createAvatar(color: THREE.Color): Avatar {
       }
     })
     const index: number[] = []
-    for (let r = 0; r < stops.length - 1; r++) {
+    for (let r = 0; r < rings - 1; r++) {
       for (let j = 0; j < AROUND; j++) {
         const a = r * AROUND + j
         const b = r * AROUND + ((j + 1) % AROUND)
@@ -339,10 +389,10 @@ export function createAvatar(color: THREE.Color): Avatar {
     replace(torso, geo)
   }
 
-  function update(f: KpFrame) {
+  function update(f: KpFrame, floor = -0.6) {
     const aspect = f.frameW / f.frameH
     const toWorld = (out: THREE.Vector3, src: number[], i: number, zScale = Z_SCALE, zBase = 0) =>
-      out.set((src[i * 3] - 0.5) * aspect, -(src[i * 3 + 1] - 0.5), zBase - src[i * 3 + 2] * zScale)
+      place(out, f, src, i, zScale, zBase)
 
     for (let i = 0; i < 25; i++) toWorld(pose[i], f.pose, i)
 
@@ -365,7 +415,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     const head = headGroup.position
 
     const shoulders = [11, 12].map((i) => pose[i].clone().setY(pose[i].y - SHOULDER_DROP * width))
-    setTorso(shoulders[0], shoulders[1], top)
+    setTorso(shoulders[0], shoulders[1], top, floor)
     // 목은 구멍 가운데를 곧게 지나 몸통 안으로 들어감
     neck.set(
       [
