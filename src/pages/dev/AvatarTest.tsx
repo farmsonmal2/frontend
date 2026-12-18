@@ -1,54 +1,109 @@
-// /dev/avatar: 가짜 키포인트로 3D 아바타 시험 (태블릿 화면에는 아직 안 붙임)
+// /dev/avatar: 키포인트 파일을 골라 3D 아바타로 확인. 같은 단어의 원본 녹화와 정제본을 바꿔 가며 비교
+// 원본은 public에 둔 복사본을 씀 (../backend/skills/welfare-center/eval/recordings와 같은 파일)
 import { useEffect, useState } from 'react'
 import AvatarView from '../../components/tablet/avatar/AvatarView'
 import { loadRecording, type KpRecording } from '../../components/tablet/avatar/kp'
-import { NORMAL_SPEED, SLOW_SPEED } from '../../store/session'
 import styles from './AvatarTest.module.css'
 
-const GLOSSES = ['신분증', '통장', '사본', '가져오다']
-const SPEEDS = [SLOW_SPEED, NORMAL_SPEED, 1]
-const url = (gloss: string) => `/media/kp/welfare-center/${encodeURIComponent(`${gloss}__P00__01.kp.json`)}`
+const BASE = '/media/kp/welfare-center/'
+const MOCKS = ['신분증', '통장', '사본', '가져오다'] // make-mock-kp.ts의 가짜 데이터
+const SPEEDS = [0.5, 1]
+const CLEAN = '__clean'
+
+interface Entry {
+  gloss: string
+  original: string
+  clean?: string
+}
+
+const mockEntries: Entry[] = MOCKS.map((g) => ({ gloss: g, original: `${g}__P00__01.kp.json` }))
 
 export default function AvatarTest() {
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [gloss, setGloss] = useState<string | null>(null)
+  const [wantClean, setWantClean] = useState(true)
   const [recordings, setRecordings] = useState<KpRecording[]>([])
+  const [shown, setShown] = useState('') // 지금 화면의 파일 이름
   const [error, setError] = useState<string | null>(null)
   const [loop, setLoop] = useState(true)
   const [run, setRun] = useState(0)
-  const [speed, setSpeed] = useState(NORMAL_SPEED)
-  const [index, setIndex] = useState(0)
+  const [speed, setSpeed] = useState(1)
 
   useEffect(() => {
-    Promise.all(GLOSSES.map((g) => loadRecording(url(g))))
-      .then(setRecordings)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    fetch(`${BASE}index.json`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`index.json: HTTP ${res.status}`)
+        return res.json() as Promise<Record<string, string>>
+      })
+      .then((index) => {
+        const list = Object.entries(index).map(([g, name]) => ({
+          gloss: g,
+          original: name.replace(CLEAN, ''),
+          clean: name.includes(CLEAN) ? name : undefined,
+        }))
+        setEntries(list)
+        setGloss(list[0]?.gloss ?? null)
+      })
+      .catch((e: unknown) => setError(String(e)))
   }, [])
+
+  const entry = [...entries, ...mockEntries].find((e) => e.gloss === gloss)
+  const file = entry && ((wantClean && entry.clean) || entry.original)
+
+  useEffect(() => {
+    if (!file) return
+    let stale = false // 빠르게 바꿔 눌렀을 때 늦게 온 파일은 버림
+    loadRecording(BASE + encodeURIComponent(file)).then(
+      (rec) => {
+        if (stale) return
+        setRecordings([rec])
+        setShown(file)
+        setError(null)
+      },
+      (e: unknown) => {
+        if (stale) return
+        setRecordings([])
+        setShown('')
+        setError(String(e))
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [file])
+
+  const toggle = (label: string, pressed: boolean, onClick: () => void, disabled = false) => (
+    <button key={label} type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      {label}
+    </button>
+  )
+  const words = (list: Entry[]) => list.map((e) => toggle(e.gloss, e.gloss === gloss, () => setGloss(e.gloss)))
+  const isClean = !!entry?.clean && wantClean
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>3D 아바타 테스트 (가짜 데이터, 진짜 수어 아님)</h1>
+      <h1 className={styles.title}>3D 아바타 테스트</h1>
+      <div className={styles.actions} role="group" aria-label="녹화 단어">
+        <span>녹화</span>
+        {words(entries)}
+      </div>
+      <div className={styles.actions} role="group" aria-label="가짜 테스트 단어">
+        <span>가짜 (진짜 수어 아님)</span>
+        {words(mockEntries)}
+      </div>
       {error && <p role="alert">{error}</p>}
       <div className={styles.stage}>
-        <AvatarView recordings={recordings} loop={loop} run={run} speed={speed} onIndex={setIndex} />
+        <AvatarView recordings={recordings} loop={loop} run={run} speed={speed} />
       </div>
-      <ul className={styles.words} aria-label="수어 단어">
-        {GLOSSES.map((g, i) => (
-          <li key={g} className={i === index ? styles.now : styles.word} aria-current={i === index ? 'true' : undefined}>
-            {g}
-          </li>
-        ))}
-      </ul>
+      <p className={styles.file} role="status">
+        {shown}
+      </p>
       <div className={styles.actions}>
-        <button type="button" onClick={() => setRun((r) => r + 1)}>
-          처음부터 재생
-        </button>
-        <button type="button" aria-pressed={loop} onClick={() => setLoop((v) => !v)}>
-          {loop ? '반복 재생 켜짐' : '반복 재생 꺼짐'}
-        </button>
-        {SPEEDS.map((v) => (
-          <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)}>
-            {v.toFixed(1)}배
-          </button>
-        ))}
+        {toggle('원본', !isClean, () => setWantClean(false))}
+        {toggle('정제본', isClean, () => setWantClean(true), !entry?.clean)}
+        {toggle('처음부터 재생', false, () => setRun((r) => r + 1))}
+        {toggle(loop ? '반복 재생 켜짐' : '반복 재생 꺼짐', loop, () => setLoop((v) => !v))}
+        {SPEEDS.map((v) => toggle(`${v}×`, speed === v, () => setSpeed(v)))}
       </div>
     </main>
   )
