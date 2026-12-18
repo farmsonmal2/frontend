@@ -18,6 +18,7 @@ const KEYS: Record<string, number[]> = {
   어떻게: [38, 42, 54],
   얼마: [18, 26, 36, 46],
   원하다: [23, 30, 35],
+  감사: [27, 36, 46],
 }
 
 interface Frame {

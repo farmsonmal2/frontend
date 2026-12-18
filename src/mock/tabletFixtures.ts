@@ -20,7 +20,7 @@ const RECORDED: Record<string, number> = {
   얼마: 2467,
   원하다: 1733,
   모르다: 2400,
-  감사: 2400,
+  감사: 1733,
 }
 
 export const officerSign = (no: number, text: string, glosses: string[]): SignPlayPayload => {
