@@ -5,12 +5,20 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { KpFrame } from '../../../types/contract'
 
 const Z_SCALE = 0.4 // 몸·손 깊이 배율
-const HEAD_R = 0.1
-const UP = new THREE.Vector3(0, 1, 0)
+// 비율은 모두 어깨 너비(pose 11·12 거리) 기준이라 실제 데이터에서도 유지됨
+const HEAD_DIAMETER = 0.6
+const NECK_SHOW = 0.08 // 칼라 위로 보이는 목
+const NECK_R = 0.135
+const NECK_BASE = 0.2 // 어깨 관절에서 목둘레까지 높이
+const SHOULDER_R = 0.125
+const ELBOW_R = 0.095
+const SHOULDER_DROP = 0.05
+const BROW_TILT = 0.1 // 눈썹 기울기 한계(라디안). 화나 보이지 않게
+const HEAD_R = 0.1 // 머리 모양을 만드는 기준 크기 (그릴 때 늘리고 줄임)
 const HEAD_TALL = 1.08
-const NECK_RATIO = 0.15 // 목 길이 / 어깨 너비
-const NECK_R = 0.049
-const SHOULDER_DROP = 0.014 // 소매 시작점을 어깨 관절보다 살짝 내림 (목이 보이게)
+const COLLAR_R = 0.049 // 칼라를 만드는 기준 크기
+const PALM_SPAN = 0.097 // 손 굵기의 기준: 손목~중지 뿌리 길이
+const UP = new THREE.Vector3(0, 1, 0)
 const HAIR = '#3a2317' // 짙은 갈색 (아바타 전용)
 const SKIN = '#f0bd94' // 따뜻한 밝은 살색 (아바타 전용)
 const INK = '#1b1b1f'
@@ -29,7 +37,7 @@ const PALM: [number, number][] = [
 ]
 const WRIST_R = 0.016
 const WRIST_HALF = 0.1 // 손목 폭: 5~17번 간격에 대한 비율. 좁게 해서 손목을 잘록하게
-const ARM = { shoulder: 0.056, elbow: 0.042, wrist: 0.027 }
+const WRIST_SLEEVE = 0.027
 
 const sphereGeo = new THREE.SphereGeometry(1, 24, 18)
 // 둥근 덩어리를 만들 때 점마다 둘러 찍는 방향
@@ -72,6 +80,22 @@ export function createAvatar(color: THREE.Color): Avatar {
   const ink = matte(INK)
   const trim = matte(color.clone().multiplyScalar(0.7)) // 칼라·소매 끝
   const hairMat = new THREE.MeshStandardMaterial({ color: HAIR, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
+  const handSkin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })
+  const nailMat = new THREE.MeshStandardMaterial({ color: '#f6c3b8', roughness: 0.7, metalness: 0 })
+  const backTone = new THREE.Color(SKIN)
+  const palmTone = backTone.clone().lerp(new THREE.Color('#ffdcc4'), 0.6) // 손바닥 쪽은 아주 조금 밝고 따뜻하게
+  // 법선이 손바닥 쪽(toPalm)을 향할수록 밝은 색
+  const tintPalm = (geo: THREE.BufferGeometry, toPalm: (i: number) => THREE.Vector3) => {
+    const normals = geo.getAttribute('normal')
+    const colors = new Float32Array(normals.count * 3)
+    const n = new THREE.Vector3()
+    const c = new THREE.Color()
+    for (let i = 0; i < normals.count; i++) {
+      const t = THREE.MathUtils.smoothstep(n.fromBufferAttribute(normals, i).dot(toPalm(i)), -0.2, 0.6)
+      c.copy(backTone).lerp(palmTone, t).toArray(colors, i * 3)
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  }
   const dynamic: THREE.Mesh[] = [] // 매 프레임 모양을 새로 만드는 것
   const fixed: THREE.BufferGeometry[] = []
 
@@ -101,7 +125,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     const v = new THREE.Vector3()
     return {
       meshes: [mesh, ...caps.map((c) => c.mesh)],
-      set(points: THREE.Vector3[], radius: (u: number) => number) {
+      set(points: THREE.Vector3[], radius: (u: number) => number, palmAt?: (u: number) => THREE.Vector3) {
         const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal')
         const radial = 12
         const geo = new THREE.TubeGeometry(curve, segments, 1, radial)
@@ -115,6 +139,7 @@ export function createAvatar(color: THREE.Color): Avatar {
             position.setXYZ(k, v.x, v.y, v.z)
           }
         }
+        if (palmAt) tintPalm(geo, (k) => palmAt(Math.floor(k / (radial + 1)) / segments))
         replace(mesh, geo)
         for (const { end, mesh: cap } of caps) {
           cap.position.copy(points[end === 0 ? 0 : points.length - 1])
@@ -127,7 +152,7 @@ export function createAvatar(color: THREE.Color): Avatar {
   // ── 몸: 어깨까지 한 덩어리인 맨투맨 ──
   const torso = add(new THREE.BufferGeometry(), cloth)
   dynamic.push(torso)
-  const collarGeo = new THREE.TorusGeometry(NECK_R + 0.006, 0.011, 14, 40)
+  const collarGeo = new THREE.TorusGeometry(COLLAR_R + 0.006, 0.01, 14, 40)
   const cuffGeo = new THREE.CylinderGeometry(0.0295, 0.0295, 0.026, 24)
   fixed.push(collarGeo, cuffGeo)
   const collar = add(collarGeo, trim)
@@ -163,14 +188,19 @@ export function createAvatar(color: THREE.Color): Avatar {
 
   // ── 팔과 손 ──
   const makeHand = () => {
-    const palm = add(new THREE.BufferGeometry(), skin)
+    const palm = add(new THREE.BufferGeometry(), handSkin)
     dynamic.push(palm)
     // 엄지는 손목에서 시작해 손바닥의 엄지 두덩을 이룸
-    const fingers = FINGERS.map(() => makeTube(skin, 16))
-    return { palm, fingers, meshes: [palm, ...fingers.flatMap((f) => f.meshes)] }
+    const fingers = FINGERS.map(() => {
+      const tube = makeTube(handSkin, 16, [])
+      const tip = ball(skin)
+      return { ...tube, tip, meshes: [...tube.meshes, tip] }
+    })
+    const nails = FINGERS.map(() => ball(nailMat, 1, false))
+    return { palm, fingers, nails, meshes: [palm, ...fingers.flatMap((f) => f.meshes), ...nails] }
   }
   // 소매: 어깨 쪽은 몸통에, 손목 쪽은 소매 끝에 가려지므로 마개가 필요 없음
-  const makeArm = () => ({ sleeve: makeTube(cloth, 28, []), elbow: ball(cloth, ARM.elbow * 0.98), cuff: add(cuffGeo, trim) })
+  const makeArm = () => ({ sleeve: makeTube(cloth, 28, []), elbow: ball(cloth), cuff: add(cuffGeo, trim) })
   const arms = { l: makeArm(), r: makeArm() }
   const hands = { l: makeHand(), r: makeHand() }
 
@@ -191,11 +221,54 @@ export function createAvatar(color: THREE.Color): Avatar {
   const axisZ = new THREE.Vector3()
   const headBasis = new THREE.Matrix4()
   const torsoShape = new Float32Array(9) // 마지막으로 만든 몸통의 기준값
-  function setPalm(mesh: THREE.Mesh) {
-    const across = handPoints[5].clone().sub(handPoints[17]).multiplyScalar(WRIST_HALF)
-    const balls: [THREE.Vector3, number][] = PALM.map(([i, r]) => [handPoints[i], r])
-    balls.push([handPoints[0].clone().add(across), WRIST_R], [handPoints[0].clone().sub(across), WRIST_R])
-    replace(mesh, blob(balls, PALM_DIRS))
+  const palmNormal = new THREE.Vector3()
+  const basis = new THREE.Matrix4()
+  // 손바닥 판, 손가락, 손톱. right는 오른손
+  function drawHand(hand: ReturnType<typeof makeHand>, right: boolean, size: number) {
+    const p = handPoints
+    palmNormal.subVectors(p[5], p[0]).cross(p[17].clone().sub(p[0])).normalize()
+    if (!right) palmNormal.negate()
+
+    const across = p[5].clone().sub(p[17]).multiplyScalar(WRIST_HALF)
+    const balls: [THREE.Vector3, number][] = PALM.map(([i, r]) => [p[i], r * size])
+    balls.push([p[0].clone().add(across), WRIST_R * size], [p[0].clone().sub(across), WRIST_R * size])
+    const shape = blob(balls, PALM_DIRS)
+    tintPalm(shape, () => palmNormal)
+    replace(hand.palm, shape)
+
+    FINGERS.forEach(([joints, base, tip], i) => {
+      const points = joints.map((j) => p[j])
+      const dirs = points.slice(1).map((v, n) => v.clone().sub(points[n]).normalize())
+      // 손등 방향을 마디가 꺾이는 만큼 따라 돌림. 엄지는 바깥쪽으로 틀어져 있음
+      const dorsal = palmNormal.clone().negate()
+      let along = p[joints[joints.length - 4]].clone().sub(p[0]).normalize()
+      if (i === 0) {
+        dorsal.multiplyScalar(0.5).add(p[5].clone().sub(p[17]).normalize()).normalize()
+        along = dirs[0]
+      }
+      const toPalm = dirs.map((dir) => {
+        dorsal.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(along, dir))
+        along = dir
+        return dorsal.clone().negate()
+      })
+      const finger = hand.fingers[i]
+      finger.set(
+        points,
+        (u) => (base + (tip - base) * u) * size,
+        (u) => toPalm[Math.min(Math.floor(u * toPalm.length), toPalm.length - 1)],
+      )
+      finger.tip.position.copy(points[points.length - 1])
+      finger.tip.scale.setScalar(tip * size)
+
+      // 손톱: 끝마디의 손등 쪽
+      const dir = dirs[dirs.length - 1]
+      const up = dorsal.clone().addScaledVector(dir, -dorsal.dot(dir)).normalize()
+      const nail = hand.nails[i]
+      const r = tip * size
+      nail.position.copy(points[points.length - 2]).lerp(points[points.length - 1], 0.68).addScaledVector(up, r * 0.9)
+      nail.quaternion.setFromRotationMatrix(basis.makeBasis(dir.clone().cross(up).normalize(), dir, up))
+      nail.scale.set(r * 0.72, r * 1.15, r * 0.3)
+    })
   }
 
   // 몸통 모양은 어깨·골반이 눈에 띄게 움직였을 때만 다시 만듦
@@ -204,25 +277,26 @@ export function createAvatar(color: THREE.Color): Avatar {
     if (next.every((v, i) => Math.abs(v - torsoShape[i]) < 0.004)) return
     torsoShape.set(next)
     const width = left.distanceTo(right)
-    const at = (from: THREE.Vector3, x: number, y: number) => new THREE.Vector3(from.x + x, y, from.z)
+    const at = (from: THREE.Vector3, x: number, y: number) => new THREE.Vector3(from.x + x * width, y, from.z)
     const bottom = hipMid.y - 0.14
     const chest = THREE.MathUtils.lerp(shoulderMid.y, bottom, 0.3)
-    replace(
-      torso,
-      blob(
-        [
-          [left, ARM.shoulder + 0.002],
-          [right, ARM.shoulder + 0.002],
-          [at(shoulderMid, -0.06, top - 0.032), 0.032],
-          [at(shoulderMid, 0.06, top - 0.032), 0.032],
-          [at(shoulderMid, -width * 0.2, chest), 0.086],
-          [at(shoulderMid, width * 0.2, chest), 0.086],
-          [at(hipMid, -width * 0.3, bottom), 0.082],
-          [at(hipMid, width * 0.3, bottom), 0.082],
-        ],
-        BODY_DIRS,
-      ),
-    )
+    // 목에서 어깨 끝으로 둥글게 내려가고, 허리로 갈수록 좁아짐
+    const end = SHOULDER_R * width
+    const shoulderY = (left.y + right.y) / 2
+    const slope = THREE.MathUtils.lerp(shoulderY + end, top, 0.6)
+    const balls: [THREE.Vector3, number][] = [
+      [left, end],
+      [right, end],
+    ]
+    for (const side of [-1, 1]) {
+      balls.push(
+        [at(shoulderMid, side * 0.13, top - 0.07 * width), 0.07 * width],
+        [at(shoulderMid, side * 0.3, slope - 0.09 * width), 0.09 * width],
+        [at(shoulderMid, side * 0.2, chest), 0.19 * width],
+        [at(hipMid, side * 0.2, bottom), 0.17 * width],
+      )
+    }
+    replace(torso, blob(balls, BODY_DIRS))
   }
 
   function update(f: KpFrame) {
@@ -236,9 +310,14 @@ export function createAvatar(color: THREE.Color): Avatar {
     hipMid.addVectors(pose[23], pose[24]).multiplyScalar(0.5)
     const width = pose[11].distanceTo(pose[12])
 
-    // 머리: 중심은 양 귀(7·8) 중간보다 살짝 아래, 방향은 귀를 잇는 선과 코
+    // 머리: 크기와 높이는 어깨에서, 좌우·앞뒤와 방향은 귀(7·8)와 코에서
+    const radius = (HEAD_DIAMETER / 2) * width
+    const top = shoulderMid.y + NECK_BASE * width // 목둘레
+    const collarTop = top - 0.004 + 0.01
+    const chinY = collarTop + NECK_SHOW * width
     earMid.addVectors(pose[7], pose[8]).multiplyScalar(0.5)
-    headGroup.position.set(earMid.x, earMid.y - 0.012, earMid.z)
+    headGroup.position.set(earMid.x, chinY + radius * HEAD_TALL, earMid.z)
+    headGroup.scale.setScalar(radius / HEAD_R)
     axisX.subVectors(pose[7], pose[8]).normalize()
     axisZ.subVectors(pose[0], earMid)
     axisZ.addScaledVector(axisX, -axisZ.dot(axisX)).normalize()
@@ -246,15 +325,13 @@ export function createAvatar(color: THREE.Color): Avatar {
     if (axisY.lengthSq() > 0.5) headGroup.quaternion.setFromRotationMatrix(headBasis.makeBasis(axisX, axisY, axisZ))
     const head = headGroup.position
 
-    // 몸통 윗선은 턱에서 목 길이만큼 아래
-    const chinY = head.y - HEAD_R * HEAD_TALL
-    const top = chinY - width * NECK_RATIO
-    const shoulders = [11, 12].map((i) => pose[i].clone().setY(pose[i].y - SHOULDER_DROP))
+    const shoulders = [11, 12].map((i) => pose[i].clone().setY(pose[i].y - SHOULDER_DROP * width))
     setTorso(shoulders[0], shoulders[1], top)
-    collar.position.set(shoulderMid.x, top - 0.004, shoulderMid.z + 0.006)
+    collar.position.set(shoulderMid.x, top - 0.004, shoulderMid.z + 0.004)
+    collar.scale.setScalar((NECK_R * width) / COLLAR_R)
     neck.set(
-      [new THREE.Vector3(shoulderMid.x, top - 0.03, shoulderMid.z), new THREE.Vector3(head.x, chinY + 0.035, head.z - 0.015)],
-      () => NECK_R,
+      [new THREE.Vector3(shoulderMid.x, top - 0.03, shoulderMid.z), new THREE.Vector3(head.x, chinY + radius * 0.35, head.z - radius * 0.15)],
+      () => NECK_R * width,
     )
 
     for (const side of ['l', 'r'] as const) {
@@ -263,14 +340,13 @@ export function createAvatar(color: THREE.Color): Avatar {
       const hand = hands[side]
       for (const m of hand.meshes) m.visible = !!points
       let wrist = pose[w]
+      let size = 1 // 손 크기에 맞춘 굵기 배율
       if (points) {
         // 손은 x·y 그대로, z는 pose 손목 z에 손 z(손목 기준)를 더함.
         // 손 z는 x와 같은 비율로 키워야 손가락 굽힘이 납작해지지 않음
         for (let i = 0; i < 21; i++) toWorld(handPoints[i], points, i, aspect, -f.pose[w * 3 + 2] * Z_SCALE)
-        setPalm(hand.palm)
-        FINGERS.forEach(([joints, base, tip], i) =>
-          hand.fingers[i].set(joints.map((j) => handPoints[j]), (u) => base + (tip - base) * u),
-        )
+        size = handPoints[0].distanceTo(handPoints[9]) / PALM_SPAN
+        drawHand(hand, side === 'r', size)
         wrist = handPoints[0]
       }
       // 소매: 어깨 → 팔꿈치 → 손목. 끝이 손목을 살짝 덮음
@@ -278,11 +354,14 @@ export function createAvatar(color: THREE.Color): Avatar {
       const start = shoulders[side === 'l' ? 0 : 1]
       const upper = start.distanceTo(pose[e])
       const split = upper / (upper + pose[e].distanceTo(wrist) || 1)
+      const [shoulderR, elbowR, wristR] = [SHOULDER_R * 0.96 * width, ELBOW_R * width, WRIST_SLEEVE * size]
       arm.sleeve.set([start, pose[e], wrist], (u) =>
         u < split
-          ? THREE.MathUtils.lerp(ARM.shoulder, ARM.elbow, u / split)
-          : THREE.MathUtils.lerp(ARM.elbow, ARM.wrist, (u - split) / (1 - split || 1)),
+          ? THREE.MathUtils.lerp(shoulderR, elbowR, u / split)
+          : THREE.MathUtils.lerp(elbowR, wristR, (u - split) / (1 - split || 1)),
       )
+      arm.elbow.scale.setScalar(elbowR * 0.98)
+      arm.cuff.scale.setScalar(size)
       arm.elbow.position.copy(pose[e])
       const along = wrist.clone().sub(pose[e]).normalize()
       arm.cuff.position.copy(wrist).addScaledVector(along, -0.005)
@@ -293,19 +372,32 @@ export function createAvatar(color: THREE.Color): Avatar {
     const face = f.face
     for (const m of faceMeshes) m.visible = !!face
     if (!face) return
+    // 귀 사이 거리로 잰 데이터 얼굴을 그리는 머리 크기에 맞춤
+    const fitFace = radius / (pose[7].distanceTo(pose[8]) / 2 || radius)
+    const unitSize = radius / HEAD_R
     const flat = (from: number, count: number) =>
-      Array.from({ length: count }, (_, i) => toWorld(new THREE.Vector3(), face, from + i))
+      Array.from({ length: count }, (_, i) => {
+        const p = toWorld(new THREE.Vector3(), face, from + i)
+        return p.set(head.x + (p.x - earMid.x) * fitFace, head.y + (p.y - earMid.y) * fitFace, 0)
+      })
     const onHead = (p: THREE.Vector3, lift = 0.002) => {
-      const dx = (p.x - head.x) / HEAD_R
-      const dy = (p.y - head.y) / (HEAD_R * HEAD_TALL)
-      p.z = head.z + HEAD_R * Math.sqrt(Math.max(1 - dx * dx - dy * dy, 0)) + lift
+      const dx = (p.x - head.x) / radius
+      const dy = (p.y - head.y) / (radius * HEAD_TALL)
+      p.z = head.z + radius * Math.sqrt(Math.max(1 - dx * dx - dy * dy, 0)) + lift
       return p
     }
 
-    // 눈썹: 점을 x 순서로 지나는 짧고 둥근 선
+    // 눈썹: 높이는 데이터를 따르되 거의 수평인 부드러운 곡선
     brows.forEach((brow, i) => {
       const points = flat(i * 5, 5).sort((a, b) => a.x - b.x)
-      brow.set(points.map((p) => onHead(p)), () => 0.0042)
+      const mid = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(points.length)
+      const [first, last] = [points[0], points[points.length - 1]]
+      const half = (last.x - first.x) / 2
+      const tilt = Math.tan(THREE.MathUtils.clamp(Math.atan2(last.y - first.y, last.x - first.x), -BROW_TILT, BROW_TILT))
+      brow.set(
+        [-1, 0, 1].map((n) => onHead(new THREE.Vector3(mid.x + n * half, mid.y + n * half * tilt + (n ? -0.07 : 0.14) * half, 0))),
+        () => 0.0036 * unitSize,
+      )
     })
 
     // 눈: 검은 타원. 눈 점들의 높이/너비 비율로 뜬 정도를 정함
@@ -314,7 +406,7 @@ export function createAvatar(color: THREE.Color): Avatar {
       const size = box.getSize(new THREE.Vector3())
       const open = THREE.MathUtils.clamp(size.y / (size.x || 1) / 0.36, 0.15, 1.3)
       onHead(box.getCenter(eye.position), 0)
-      eye.scale.set(0.0095, 0.0135 * open, 0.005)
+      eye.scale.set(0.0095, 0.0135 * open, 0.005).multiplyScalar(unitSize)
     })
 
     // 입: 윗입술과 아랫입술 가운데를 지나는 곡선 하나
@@ -330,10 +422,10 @@ export function createAvatar(color: THREE.Color): Avatar {
     })
     // 다문 입술의 높이/너비(약 0.4)보다 클 때만 벌어짐
     const open = THREE.MathUtils.clamp((size.y / (size.x || 1) - 0.45) / 0.35, 0, 1)
-    lips.set(line.map((p) => onHead(p)), () => 0.0038)
+    lips.set(line.map((p) => onHead(p)), () => 0.0038 * unitSize)
     opening.visible = open > 0
     onHead(opening.position.set(center.x, center.y - 0.006 * open, 0), 0)
-    opening.scale.set(size.x * 0.28, 0.011 * open, 0.004)
+    opening.scale.set(size.x * 0.28, 0.011 * open * unitSize, 0.004)
   }
 
   return {
@@ -342,7 +434,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     dispose() {
       for (const m of dynamic) m.geometry.dispose()
       for (const g of fixed) g.dispose()
-      for (const m of [cloth, skin, ink, trim, hairMat]) m.dispose()
+      for (const m of [cloth, skin, ink, trim, hairMat, handSkin, nailMat]) m.dispose()
     },
   }
 }

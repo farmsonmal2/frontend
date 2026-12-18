@@ -69,9 +69,9 @@ export default function AvatarView({
     scene.add(avatar.group)
 
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
-    camera.position.set(0, -0.1, 1.8) // 머리부터 허리까지, 손이 가운데쯤
+    camera.position.set(0, -0.05, 1.45) // 머리부터 허리까지, 손이 가운데쯤
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, -0.1, 0)
+    controls.target.set(0, -0.05, 0)
     controls.enableZoom = false
     controls.enablePan = false
     controls.minAzimuthAngle = -Math.PI / 5

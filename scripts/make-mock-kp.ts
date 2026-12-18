@@ -27,7 +27,10 @@ function path(u: number, keys: [number, P][]): P {
   return keys[keys.length - 1][1]
 }
 
-// 기본 자세. 농인 본인의 오른쪽이 화면 왼쪽. 어깨 너비 320px = 화면의 25%
+// 기본 자세. 농인 본인의 오른쪽이 화면 왼쪽. 어깨 너비 230px = 화면의 18%.
+// 아래 어깨·손목·팔꿈치 좌표는 fit()으로 어깨 중심 쪽에 줄여서 씀 (팔 길이도 같이 줄어듦)
+const BODY = 0.72
+const fit = ([x, y, z]: P): P => [640 + (x - 640) * BODY, 380 + (y - 380) * BODY, z * BODY]
 const R_SHOULDER: P = [480, 380, -0.15]
 const L_SHOULDER: P = [800, 380, -0.15]
 const R_REST: P = [520, 560, -0.45]
@@ -58,7 +61,7 @@ const motions: Record<string, (u: number) => { r: P; l: P }> = {
 // ── 손 ──
 // 손 안의 좌표 [s 엄지 쪽, a 손가락 방향, n 손바닥 앞] (px)
 type V = [s: number, a: number, n: number]
-const HAND_SCALE = 1.2
+const HAND_SCALE = 0.95
 const add = (p: V, d: V, len: number): V => [p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len]
 const unit = (v: V): V => {
   const l = Math.hypot(...v) || 1
@@ -218,42 +221,45 @@ const elbow = (s: P, w: P, side: 1 | -1): P => [
   w[2] + 0.12,
 ]
 
-// Pose 0~24
+// Pose 0~24. 머리는 최종 좌표, 팔은 줄이기 전 좌표를 받아 fit()
 function pose(r: P, l: P): P[] {
   const re = elbow(R_SHOULDER, r, 1)
   const le = elbow(L_SHOULDER, l, -1)
-  const finger = (w: P, dx: number, dy: number): P => [w[0] + dx, w[1] + dy, w[2]]
+  const finger = (w: P, dx: number, dy: number): P => fit([w[0] + dx, w[1] + dy, w[2]])
   return [
-    [640, 215, -0.45], // 0 코
-    [655, 198, -0.42], [665, 198, -0.42], [675, 198, -0.42], // 1~3 왼눈
-    [625, 198, -0.42], [615, 198, -0.42], [605, 198, -0.42], // 4~6 오른눈
-    [705, 215, -0.25], [575, 215, -0.25], // 7, 8 귀
-    [662, 250, -0.4], [618, 250, -0.4], // 9, 10 입
-    L_SHOULDER, R_SHOULDER, // 11, 12
-    le, re, // 13, 14
-    l, r, // 15, 16
+    [640, 270, -0.32], // 0 코
+    [651, 258, -0.3], [658, 258, -0.3], [665, 258, -0.3], // 1~3 왼눈
+    [629, 258, -0.3], [622, 258, -0.3], [615, 258, -0.3], // 4~6 오른눈
+    [688, 270, -0.18], [592, 270, -0.18], // 7, 8 귀
+    [656, 296, -0.29], [624, 296, -0.29], // 9, 10 입
+    fit(L_SHOULDER), fit(R_SHOULDER), // 11, 12
+    fit(le), fit(re), // 13, 14
+    fit(l), fit(r), // 15, 16
     finger(l, -25, -55), finger(r, 25, -55), // 17, 18 새끼
     finger(l, -45, -70), finger(r, 45, -70), // 19, 20 검지
     finger(l, -45, -40), finger(r, 45, -40), // 21, 22 엄지
-    [750, 700, 0], [530, 700, 0], // 23, 24 골반
+    [720, 660, 0], [560, 660, 0], // 23, 24 골반
   ]
 }
 
 // 얼굴 40점: 눈썹 왼 5·오른 5, 눈 왼 6·오른 6, 입술 16, 코끝, 턱끝 (contracts/face40.json의 묶음 순서를 가정)
 function face(): P[] {
+  // 코(640, 215) 기준으로 만든 뒤 작아진 머리 위치(코 640, 270)로 옮김
+  const place = ([x, y, z]: P): P => [640 + (x - 640) * BODY, 270 + (y - 215) * BODY, z]
   const brow = (cx: number): P[] => [-2, -1, 0, 1, 2].map((k) => [cx + k * 9, 180 + k * k * 1.2, -0.02])
   const ring = (cx: number, cy: number, rx: number, ry: number, n: number): P[] =>
     Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2
       return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, -0.02]
     })
-  return [
+  const points: P[] = [
     ...brow(668), ...brow(612),
     ...ring(668, 198, 12, 5, 6), ...ring(612, 198, 12, 5, 6),
     ...ring(640, 250, 28, 9, 16),
     [640, 215, -0.05],
     [640, 278, 0],
   ]
+  return points.map(place)
 }
 
 mkdirSync(OUT, { recursive: true })
@@ -270,8 +276,8 @@ for (const [gloss, motion] of Object.entries(motions)) {
       frameW: W,
       frameH: H,
       handsVisible: true,
-      lh: flat(hand(l, elbow(L_SHOULDER, l, -1), -1, shape.l)),
-      rh: flat(hand(r, elbow(R_SHOULDER, r, 1), 1, shape.r)),
+      lh: flat(hand(fit(l), fit(elbow(L_SHOULDER, l, -1)), -1, shape.l)),
+      rh: flat(hand(fit(r), fit(elbow(R_SHOULDER, r, 1)), 1, shape.r)),
       pose: flat(pose(r, l)),
       face: flat(face()),
     }
