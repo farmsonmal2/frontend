@@ -1,5 +1,4 @@
 // Skill 조립·대화로 만들기 정적 목업의 고정 데이터 (서버 API 없음, 기획안 PDF 9·10쪽)
-// [개수]는 기획안의 빈칸을 그대로 둔 것
 
 export type AskMode = 'basic' | 'strict' | 'minimal'
 

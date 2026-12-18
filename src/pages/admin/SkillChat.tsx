@@ -132,7 +132,7 @@ export default function SkillChat() {
             <div className={styles.item}>
               <dt>수어 어휘</dt>
               <dd>
-                기존 어휘에서 [개수]개 가져옴<small>새 단어 [개수]개는 클립 촬영이 필요해요</small>
+                기존 어휘에서 가져옴<small>새 단어는 클립 촬영이 필요해요</small>
               </dd>
             </div>
             <div className={item('docs')}>
@@ -159,7 +159,7 @@ export default function SkillChat() {
             </div>
             <div className={item('risk')}>
               <dt>시험 문항</dt>
-              <dd>자동으로 만든 [개수]개 · 고위험 단어마다 1개 이상</dd>
+              <dd>자동으로 만든 시험 문항 · 고위험 단어마다 1개 이상</dd>
             </div>
           </dl>
           <button

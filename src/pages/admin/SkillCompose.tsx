@@ -21,8 +21,8 @@ export default function SkillCompose() {
   const soon = (what: string) => () => setMessage(`${what}: 다음 단계에서 고를 수 있어요.`)
 
   const packs = [
-    { name: '수어 어휘', note: 'medical-sign 0.4.0 · 단어 [개수]개', action: '바꾸기' },
-    { name: '참고 문서', note: '접수·수납 안내 문서 [개수]개', action: '바꾸기' },
+    { name: '수어 어휘', note: 'medical-sign 0.4.0', action: '바꾸기' },
+    { name: '참고 문서', note: '접수·수납 안내 문서', action: '바꾸기' },
     { name: '고위험 규칙', rules: ['약 이름', '용량', '날짜'], action: '고치기' },
     { name: '쉬운 말 용어', note: 'medical-easy 0.3.0', action: '바꾸기' },
   ]
