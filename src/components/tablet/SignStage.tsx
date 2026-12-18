@@ -1,5 +1,5 @@
 import { sessionActions, useSessionStore } from '../../store/session'
-import AvatarPlaceholder from '../common/AvatarPlaceholder'
+import SignPlayer from './SignPlayer'
 import styles from './SignStage.module.css'
 
 export default function SignStage({ replayEnabled }: { replayEnabled: boolean }) {
@@ -16,7 +16,7 @@ export default function SignStage({ replayEnabled }: { replayEnabled: boolean })
 
   return (
     <section className={styles.stage} aria-label="수어 영상">
-      <AvatarPlaceholder className={styles.video} />
+      <SignPlayer className={styles.video} />
       {clips.length > 0 && (
         <button
           type="button"

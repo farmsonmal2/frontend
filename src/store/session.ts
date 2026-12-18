@@ -102,6 +102,7 @@ export interface SessionState {
   phase: StoredPhase
   sign: SignPlayPayload | null // 지금(또는 마지막) 수어 영상
   playIndex: number // -1 시작 전, clips.length 재생 끝
+  playRun: number // 재생을 처음부터 다시 시작할 때마다 +1 (새 sign.play, 다시 보기)
   pendingSign: SignPlayPayload | null // 되묻기 중 온 sign.play (마지막 것만)
 
   confirm: ActiveConfirm | null
@@ -136,6 +137,7 @@ const initialState: SessionState = {
   phase: 'waiting',
   sign: null,
   playIndex: -1,
+  playRun: 0,
   pendingSign: null,
   confirm: null,
   previewCandId: null,
@@ -184,6 +186,7 @@ function startSign(p: SignPlayPayload): Partial<SessionState> {
     sign: p,
     pendingSign: null,
     playIndex: hasClips ? 0 : -1,
+    playRun: get().playRun + 1,
     phase: hasClips ? 'playing' : 'idle',
   }
 }
@@ -306,7 +309,7 @@ export const sessionActions = {
     const { sign, phase } = get()
     if (!sign || sign.clips.length === 0) return
     if (phase !== 'idle' && phase !== 'playing') return
-    set({ phase: 'playing', playIndex: 0 })
+    set({ phase: 'playing', playIndex: 0, playRun: get().playRun + 1 })
   },
 
   // confirm.request

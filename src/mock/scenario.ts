@@ -11,7 +11,7 @@ import type {
   ServerToClientEvents,
   SessionEndReason,
 } from '../types/contract'
-import { handleMessage } from '../ws/handlers'
+import { handleMessage, setJournalLoader } from '../ws/handlers'
 import type { MockTransport, Side } from '../ws/socket'
 import { fixtureDocCards, fixtureJournal, fixtureSkill } from './officerFixtures'
 import { fixtureConfirm, fixtureSign } from './tabletFixtures'
@@ -273,8 +273,6 @@ export function startMock(role: Side, counter: string): MockTransport {
     emit('both', 'session.ended', { sessionId: id, reason, endedAt: Date.now(), turns: 2 })
     journalTimer = setTimeout(() => {
       emit('officer', 'journal.ready', { journalId: 'j-1', sessionId: id })
-      // 일지 REST(GET /api/sessions/{id}/journal)는 아직 없어서 목업 일지를 바로 넣음
-      sessionActions.setJournal({ ...fixtureJournal, sessionId: id })
     }, 500)
   }
 
@@ -327,6 +325,8 @@ export function startMock(role: Side, counter: string): MockTransport {
 
   sessionActions.setSocket('open')
   if (isServer) {
+    // journal.ready를 받으면 REST 대신 목업 일지를 채움
+    setJournalLoader(async (id) => ({ ...fixtureJournal, sessionId: id }))
     joined.add('officer')
     post({ kind: 'who' }) // 먼저 열려 있던 태블릿이 다시 join 하게
     helloTimer = setTimeout(() => sendHello('officer'), 0)
@@ -344,6 +344,7 @@ export function startMock(role: Side, counter: string): MockTransport {
       window.removeEventListener('pagehide', onHide)
       clearTimeout(helloTimer)
       clearTimeout(journalTimer)
+      if (isServer) setJournalLoader(null)
       running?.abort()
       running = null
       post({ kind: 'leave', role })
