@@ -1,0 +1,31 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  height: 56px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.nav {
+  display: flex;
+  gap: 28px;
+}
+
+.item {
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+  color: #fff;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.item[aria-current='page'] {
+  border-bottom-color: #fff;
+  font-weight: 700;
+}
+
+.header .item:focus-visible {
+  outline-color: #fff;
+}

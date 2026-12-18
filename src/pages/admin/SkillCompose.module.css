@@ -1,0 +1,207 @@
+.root {
+  min-height: 100%;
+  min-width: 1100px;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  display: grid;
+  gap: 12px;
+}
+
+.sub,
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.title {
+  margin: 4px 0 8px;
+  font-size: 28px;
+}
+
+.stage {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.intro {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.intro p {
+  flex: 1;
+  margin: 0;
+}
+
+.count {
+  white-space: nowrap;
+}
+
+.primary,
+.secondary {
+  min-height: var(--touch-min);
+  padding: 0 18px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.secondary {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.card {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.card > .hint {
+  margin-bottom: 14px;
+}
+
+.row,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch-min);
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.row {
+  justify-content: space-between;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.chips li {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.chips .added {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.select {
+  min-height: var(--touch-min);
+  width: 200px;
+  padding: 0 8px;
+  font: inherit;
+  background: #fff;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+}
+
+.check input,
+.mode input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+
+.check small,
+.mode small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.locked {
+  color: var(--muted);
+}
+
+.modes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.modes legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.mode {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.mode:has(input:checked) {
+  border: 2px solid var(--ink);
+  padding: 9px 11px;
+}
+
+.facts {
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+}

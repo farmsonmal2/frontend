@@ -1,6 +1,7 @@
 // 관리 웹 · 개선 제안(패치) 승인 (/admin/patches). 화면 구성안 PDF 8쪽.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import AdminHeader from '../../components/admin/AdminHeader'
 import LoginForm from '../../components/admin/LoginForm'
 import PatchDetail from '../../components/admin/PatchDetail'
 import { createMockAdminApi } from '../../mock/adminPatches'
@@ -93,7 +94,7 @@ export default function Patches() {
   if (!authed) {
     return (
       <div className={styles.root}>
-        <Header />
+        <AdminHeader />
         <LoginForm onLoggedIn={() => setAuthed(true)} />
       </div>
     )
@@ -138,7 +139,7 @@ export default function Patches() {
 
   return (
     <div className={styles.root}>
-      <Header />
+      <AdminHeader />
       <main className={styles.page}>
         <h2 className={styles.title}>개선 제안</h2>
         <p className={styles.desc}>
@@ -243,16 +244,5 @@ export default function Patches() {
         )}
       </main>
     </div>
-  )
-}
-
-function Header() {
-  return (
-    <header className={styles.header}>
-      <strong>손말 하네스 관리</strong>
-      <span className={styles.nav} aria-current="page">
-        개선 제안
-      </span>
-    </header>
   )
 }
