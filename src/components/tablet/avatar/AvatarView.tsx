@@ -46,12 +46,14 @@ export default function AvatarView({
 
     const scene = new THREE.Scene()
     scene.background = paper
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938c, 1.8))
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6)
-    sun.position.set(0.5, 0.9, 1.6)
+    // 부드러운 환경광 + 위쪽 주광
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a99a, 2))
+    const sun = new THREE.DirectionalLight(0xfff4e8, 1.3)
+    sun.position.set(0.35, 1.5, 1.1)
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
-    sun.shadow.radius = 6
+    sun.shadow.radius = 8
+    sun.shadow.normalBias = 0.01
     Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 5 })
     scene.add(sun)
 
@@ -67,9 +69,9 @@ export default function AvatarView({
     scene.add(avatar.group)
 
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
-    camera.position.set(0, -0.02, 1.55) // 상반신과 손이 크게 보이게
+    camera.position.set(0, -0.1, 1.8) // 머리부터 허리까지, 손이 가운데쯤
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, -0.03, 0)
+    controls.target.set(0, -0.1, 0)
     controls.enableZoom = false
     controls.enablePan = false
     controls.minAzimuthAngle = -Math.PI / 5
