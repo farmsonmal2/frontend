@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { KpFrame } from '../../../types/contract'
+import { buildHand, PALM_RATIO, type Hand } from './hand'
 import { FACE_EYE_Y, FACE_SPAN } from './retarget'
 
 const Z_SCALE = 0.4 // 몸·손 깊이 배율
@@ -29,13 +30,15 @@ const SHOULDER_DROP = 0.05
 const BROW_TILT = 0.1 // 눈썹 기울기 한계(라디안). 화나 보이지 않게
 const HEAD_R = 0.1 // 머리 모양을 만드는 기준 크기 (그릴 때 늘리고 줄임)
 const HEAD_TALL = 1.08
+// 손 길이(손목 → 중지 끝)는 녹화와 상관없이 머리 높이의 0.75배
+const HAND_LENGTH = 0.75 * HEAD_DIAMETER * HEAD_TALL // 어깨 너비 배
 const PALM_SPAN = 0.097 // 손 굵기의 기준: 손목~중지 뿌리 길이
 const UP = new THREE.Vector3(0, 1, 0)
 const HAIR = '#3a2317' // 짙은 갈색 (아바타 전용)
 const SKIN = '#f0bd94' // 따뜻한 밝은 살색 (아바타 전용)
 const INK = '#1b1b1f'
 
-// 손가락: 지나는 관절 번호, 뿌리 굵기, 끝 굵기
+// 손가락: 지나는 관절 번호, 뿌리 굵기, 끝 굵기. 엄지는 손목에서 시작해 손바닥의 엄지 두덩을 이룸
 const FINGERS: [number[], number, number][] = [
   [[0, 1, 2, 3, 4], 0.0165, 0.0112],
   [[5, 6, 7, 8], 0.0145, 0.0102],
@@ -52,6 +55,8 @@ const WRIST_HALF = 0.1 // 손목 폭: 5~17번 간격에 대한 비율. 좁게 �
 const WRIST_SLEEVE = 0.027
 
 const sphereGeo = new THREE.SphereGeometry(1, 24, 18)
+// 손가락 마디: 곧은 원기둥 + 관절의 구 = 캡슐. 길이 1(y), 반지름 1
+const boneGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true)
 // 둥근 덩어리를 만들 때 점마다 둘러 찍는 방향
 function directions(detail: number): THREE.Vector3[] {
   const geo = new THREE.IcosahedronGeometry(1, detail)
@@ -148,6 +153,13 @@ export function createAvatar(color: THREE.Color): Avatar {
   }
   const dynamic: THREE.Mesh[] = [] // 매 프레임 모양을 새로 만드는 것
   const fixed: THREE.BufferGeometry[] = []
+  // 마디와 관절도 손바닥 쪽(+z)을 밝게
+  const handBone = boneGeo.clone()
+  const handJoint = sphereGeo.clone()
+  const front = new THREE.Vector3(0, 0, 1)
+  tintPalm(handBone, () => front)
+  tintPalm(handJoint, () => front)
+  fixed.push(handBone, handJoint)
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow = true) => {
     const mesh = new THREE.Mesh(geo, mat)
@@ -166,7 +178,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     return m
   }
 
-  // 점들을 지나는 매끈한 튜브. radius(u)로 굵기를 바꿈. 열린 튜브는 양 끝을 같은 굵기로 둥글게 막음
+  // 점들을 지나는 매끈한 튜브(소매·목·눈썹·입). radius(u)로 굵기를 바꿈. 열린 튜브는 양 끝을 같은 굵기로 둥글게 막음
   const makeTube = (mat: THREE.Material, segments: number, ends: (0 | 1)[] = [0, 1], shadow = true) => {
     const mesh = add(new THREE.BufferGeometry(), mat, shadow)
     dynamic.push(mesh)
@@ -175,7 +187,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     const v = new THREE.Vector3()
     return {
       meshes: [mesh, ...caps.map((c) => c.mesh)],
-      set(points: THREE.Vector3[], radius: (u: number) => number, palmAt?: (u: number) => THREE.Vector3) {
+      set(points: THREE.Vector3[], radius: (u: number) => number) {
         const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal')
         const radial = 12
         const geo = new THREE.TubeGeometry(curve, segments, 1, radial)
@@ -189,7 +201,6 @@ export function createAvatar(color: THREE.Color): Avatar {
             position.setXYZ(k, v.x, v.y, v.z)
           }
         }
-        if (palmAt) tintPalm(geo, (k) => palmAt(Math.floor(k / (radial + 1)) / segments))
         replace(mesh, geo)
         for (const { end, mesh: cap } of caps) {
           cap.position.copy(points[end === 0 ? 0 : points.length - 1])
@@ -240,14 +251,12 @@ export function createAvatar(color: THREE.Color): Avatar {
   const makeHand = () => {
     const palm = add(new THREE.BufferGeometry(), handSkin)
     dynamic.push(palm)
-    // 엄지는 손목에서 시작해 손바닥의 엄지 두덩을 이룸
-    const fingers = FINGERS.map(() => {
-      const tube = makeTube(handSkin, 16, [])
-      const tip = ball(skin)
-      return { ...tube, tip, meshes: [...tube.meshes, tip] }
-    })
+    const fingers = FINGERS.map(([joints]) => ({
+      bones: joints.slice(1).map(() => add(handBone, handSkin)),
+      joints: joints.slice(1).map(() => add(handJoint, handSkin)),
+    }))
     const nails = FINGERS.map(() => ball(nailMat, 1, false))
-    return { palm, fingers, nails, meshes: [palm, ...fingers.flatMap((f) => f.meshes), ...nails] }
+    return { palm, fingers, nails, meshes: [palm, ...fingers.flatMap((f) => [...f.bones, ...f.joints]), ...nails] }
   }
   // 소매: 어깨 쪽은 몸통에, 손목 쪽은 소매 끝에 가려지므로 마개가 필요 없음
   const makeArm = () => ({ sleeve: makeTube(cloth, 28, []), elbow: ball(cloth), cuff: add(cuffGeo, trim) })
@@ -271,51 +280,45 @@ export function createAvatar(color: THREE.Color): Avatar {
   const axisZ = new THREE.Vector3()
   const headBasis = new THREE.Matrix4()
   const torsoShape = new Float32Array(9) // 마지막으로 만든 몸통의 기준값
-  const palmNormal = new THREE.Vector3()
   const basis = new THREE.Matrix4()
-  // 손바닥 판, 손가락, 손톱. right는 오른손
-  function drawHand(hand: ReturnType<typeof makeHand>, right: boolean, size: number) {
-    const p = handPoints
-    palmNormal.subVectors(p[5], p[0]).cross(p[17].clone().sub(p[0])).normalize()
-    if (!right) palmNormal.negate()
+  // 손바닥 판, 손가락 마디, 손톱. size는 손 굵기 배율
+  function drawHand(hand: ReturnType<typeof makeHand>, built: Hand, size: number) {
+    const p = built.points
 
     const across = p[5].clone().sub(p[17]).multiplyScalar(WRIST_HALF)
     const balls: [THREE.Vector3, number][] = PALM.map(([i, r]) => [p[i], r * size])
     balls.push([p[0].clone().add(across), WRIST_R * size], [p[0].clone().sub(across), WRIST_R * size])
     const shape = blob(balls, PALM_DIRS)
-    tintPalm(shape, () => palmNormal)
+    tintPalm(shape, () => built.palm)
     replace(hand.palm, shape)
 
     FINGERS.forEach(([joints, base, tip], i) => {
-      const points = joints.map((j) => p[j])
-      const dirs = points.slice(1).map((v, n) => v.clone().sub(points[n]).normalize())
-      // 손등 방향을 마디가 꺾이는 만큼 따라 돌림. 엄지는 바깥쪽으로 틀어져 있음
-      const dorsal = palmNormal.clone().negate()
-      let along = p[joints[joints.length - 4]].clone().sub(p[0]).normalize()
-      if (i === 0) {
-        dorsal.multiplyScalar(0.5).add(p[5].clone().sub(p[17]).normalize()).normalize()
-        along = dirs[0]
-      }
-      const toPalm = dirs.map((dir) => {
-        dorsal.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(along, dir))
-        along = dir
-        return dorsal.clone().negate()
+      const { bones, joints: knuckles } = hand.fingers[i]
+      bones.forEach((bone, k) => {
+        const [from, to] = [p[joints[k]], p[joints[k + 1]]]
+        const radius = (base + ((tip - base) * k) / Math.max(bones.length - 1, 1)) * size
+        const dir = to.clone().sub(from)
+        const length = dir.length()
+        dir.divideScalar(length || 1)
+        const toPalm = built.palmar[joints[k + 1]]
+        const side = dir.clone().cross(toPalm).normalize()
+        bone.quaternion.setFromRotationMatrix(basis.makeBasis(side, dir, side.clone().cross(dir)))
+        bone.position.copy(from).add(to).multiplyScalar(0.5)
+        bone.scale.set(radius, length, radius)
+        // 마디 끝의 관절(마지막은 손끝)
+        knuckles[k].position.copy(to)
+        knuckles[k].quaternion.copy(bone.quaternion)
+        knuckles[k].scale.setScalar(radius)
       })
-      const finger = hand.fingers[i]
-      finger.set(
-        points,
-        (u) => (base + (tip - base) * u) * size,
-        (u) => toPalm[Math.min(Math.floor(u * toPalm.length), toPalm.length - 1)],
-      )
-      finger.tip.position.copy(points[points.length - 1])
-      finger.tip.scale.setScalar(tip * size)
 
       // 손톱: 끝마디의 손등 쪽
-      const dir = dirs[dirs.length - 1]
-      const up = dorsal.clone().addScaledVector(dir, -dorsal.dot(dir)).normalize()
+      const [from, to] = [p[joints[joints.length - 2]], p[joints[joints.length - 1]]]
+      const dir = to.clone().sub(from).normalize()
+      const up = built.palmar[joints[joints.length - 1]].clone().negate()
+      up.addScaledVector(dir, -up.dot(dir)).normalize()
       const nail = hand.nails[i]
       const r = tip * size
-      nail.position.copy(points[points.length - 2]).lerp(points[points.length - 1], 0.68).addScaledVector(up, r * 0.9)
+      nail.position.copy(from).lerp(to, 0.68).addScaledVector(up, r * 0.9)
       nail.quaternion.setFromRotationMatrix(basis.makeBasis(dir.clone().cross(up).normalize(), dir, up))
       nail.scale.set(r * 0.72, r * 1.15, r * 0.3)
     })
@@ -438,8 +441,9 @@ export function createAvatar(color: THREE.Color): Avatar {
         // 손은 x·y 그대로, z는 pose 손목 z에 손 z(손목 기준)를 더함.
         // 손 z는 x와 같은 비율로 키워야 손가락 굽힘이 납작해지지 않음
         for (let i = 0; i < 21; i++) toWorld(handPoints[i], points, i, aspect, -f.pose[w * 3 + 2] * Z_SCALE)
-        size = handPoints[0].distanceTo(handPoints[9]) / PALM_SPAN
-        drawHand(hand, side === 'r', size)
+        const length = HAND_LENGTH * width
+        size = (PALM_RATIO * length) / PALM_SPAN
+        drawHand(hand, buildHand(handPoints, side === 'r', length), size)
         wrist = handPoints[0]
       }
       // 소매: 어깨 → 팔꿈치 → 손목. 끝이 손목을 살짝 덮음

@@ -55,30 +55,40 @@ function handsOf(f: Frame): Partial<Record<Side, number[]>> {
   return out
 }
 
-// 손 = 손목 위치 + 손 방향 + 손 안쪽 모양 (kp.ts의 splitHand와 같음)
+// 마디 [부모, 자식]. 부모가 먼저 오는 순서
+const BONES = [1, 5, 9, 13, 17].flatMap((root) =>
+  [0, root, root + 1, root + 2].map((from, k) => [from, root + k]),
+)
+
+// 손 = 손 방향 + 손바닥 기준의 마디 벡터
 function split(hand: number[], aspect: number) {
   const points = Array.from({ length: 21 }, (_, i) =>
     new THREE.Vector3(hand[i * 3] * aspect, hand[i * 3 + 1], hand[i * 3 + 2] * aspect),
   )
-  const wrist = points[0].clone()
-  const x = points[5].clone().sub(wrist).normalize()
-  const normal = x.clone().cross(points[17].clone().sub(wrist)).normalize()
+  const x = points[5].clone().sub(points[0]).normalize()
+  const normal = x.clone().cross(points[17].clone().sub(points[0])).normalize()
   const basis = new THREE.Matrix4().makeBasis(x, normal.clone().cross(x), normal)
   const turn = new THREE.Quaternion().setFromRotationMatrix(basis)
   const inverse = turn.clone().invert()
-  return { turn, shape: points.map((p) => p.sub(wrist).applyQuaternion(inverse)) }
+  return { turn, bones: BONES.map(([from, to]) => points[to].clone().sub(points[from]).applyQuaternion(inverse)) }
 }
 
-// 손 모양·방향은 두 핵심 자세의 값을 잇고, 주어진 손목 위치에 붙임
+// 손 방향과 마디 방향을 쿼터니언 slerp로 잇고, 주어진 손목 위치에서부터 마디를 차례로 붙임
 function placeHand(a: number[], b: number[], wrist: number[], t: number, aspect: number) {
   if (t === 0 || a === b) return a.map((v, i) => v - a[i % 3] + wrist[i % 3])
   const p = split(a, aspect)
   const q = split(b, aspect)
   const turn = p.turn.slerp(q.turn, t)
-  return p.shape.flatMap((v, i) => {
-    const s = v.lerp(q.shape[i], t).applyQuaternion(turn)
-    return [wrist[0] + s.x / aspect, wrist[1] + s.y, wrist[2] + s.z / aspect]
+  const points = [new THREE.Vector3(wrist[0] * aspect, wrist[1], wrist[2] * aspect)]
+  BONES.forEach(([from, to], i) => {
+    const [u, v] = [p.bones[i], q.bones[i]]
+    const length = u.length() + (v.length() - u.length()) * t
+    const dir = u.clone().normalize()
+    const full = new THREE.Quaternion().setFromUnitVectors(dir, v.clone().normalize())
+    dir.applyQuaternion(new THREE.Quaternion().slerp(full, t)).applyQuaternion(turn)
+    points[to] = points[from].clone().addScaledVector(dir, length)
   })
+  return points.flatMap((v) => [v.x / aspect, v.y, v.z / aspect])
 }
 
 // 손을 내린 자세: 얼마 녹화의 끝부분(팔을 내리고 서 있음)
