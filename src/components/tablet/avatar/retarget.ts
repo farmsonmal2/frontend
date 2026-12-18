@@ -1,7 +1,7 @@
 // 녹화 좌표를 "가만히 서 있는 몸"에 옮겨 붙임. 파일을 읽을 때 클립마다 한 번만 계산한다.
 // 몸통·어깨·머리는 고정 자세, 녹화에서는 팔·손(어깨 기준 상대 위치)과 표정, 살짝의 끄덕임만 씀.
 // 좌표 단위: x = (kp.x - 0.5) × 화면비, y = kp.y - 0.5 (아래가 +)
-import type { KpFrame } from '../../../types/contract'
+import type { KpFrame } from '../../../types/contract.ts'
 
 type P = [x: number, y: number, z: number]
 
