@@ -135,20 +135,18 @@
 .none {
   margin-left: auto;
   min-height: var(--touch-confirm);
-  padding: 0 14px;
-  background: transparent;
-  border: 0;
+  padding: 0 24px;
+  background: #fff;
+  border: 1px solid var(--ink); /* 후보(3px, 굵은 글자)보다 약하게 */
+  border-radius: var(--radius);
   color: var(--ink);
   font-size: 19px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  font-weight: 500;
   cursor: pointer;
 }
 
-/* 노란 바탕의 --muted 글자는 4.32:1이라 흰 바탕을 깔아 줌 */
 .none:disabled {
-  background: #fff;
-  border-radius: var(--radius);
+  border-color: var(--muted);
   color: var(--muted);
   cursor: default;
 }

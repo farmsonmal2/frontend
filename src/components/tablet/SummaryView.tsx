@@ -35,30 +35,29 @@ export default function SummaryView() {
 
       <div className={styles.body}>
         <section className={styles.stage} aria-label="요약 수어 영상">
-          <SignPlayer
-            className={styles.video}
-            own={own}
-          />
-          {clips.length > 0 && (
-            <>
+          <div className={styles.frame}>
+            <SignPlayer className={styles.video} own={own} />
+            {clips.length > 0 && (
               <p className={styles.count}>
                 수어 영상 {Math.min(Math.max(index + 1, 1), clips.length)} / {clips.length}
               </p>
-              <ul className={styles.chips} aria-label="수어 단어">
-                {clips.map((c, i) => {
-                  const state = i === index ? 'now' : i < index ? 'past' : 'next'
-                  return (
-                    <li
-                      key={`${c.gloss}-${i}`}
-                      className={`${styles.chip} ${styles[state]}`}
-                      aria-current={state === 'now' ? 'true' : undefined}
-                    >
-                      {c.label}
-                    </li>
-                  )
-                })}
-              </ul>
-            </>
+            )}
+          </div>
+          {clips.length > 0 && (
+            <ul className={styles.chips} aria-label="수어 단어">
+              {clips.map((c, i) => {
+                const state = i === index ? 'now' : i < index ? 'past' : 'next'
+                return (
+                  <li
+                    key={`${c.gloss}-${i}`}
+                    className={`${styles.chip} ${styles[state]}`}
+                    aria-current={state === 'now' ? 'true' : undefined}
+                  >
+                    {c.label}
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </section>
 
