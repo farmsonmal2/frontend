@@ -107,6 +107,11 @@ export function send<K extends ClientEventType>(type: K, payload: ClientToServer
   return true
 }
 
+/** 공무원 음성 PCM. audio.start ~ audio.end 사이에만 */
+export function sendAudio(pcm: ArrayBuffer): void {
+  if (!mock && ws?.readyState === WebSocket.OPEN) ws.send(pcm)
+}
+
 // 화면에 그린 직후(두 번째 프레임)에 ack. 탭이 가려져 프레임이 안 돌면 200ms 뒤에라도 보냄
 function afterPaint(cb: () => void) {
   let done = false

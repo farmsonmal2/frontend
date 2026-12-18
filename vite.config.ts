@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
     // src/vendor/device-web의 MediaPipe Worker (module worker)
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] },
+    // 오디오 worklet은 작아도 data: URL로 넣지 않고 파일로 (addModule)
+    build: { assetsInlineLimit: (file: string) => (file.endsWith('pcm16-worklet.js') ? false : undefined) },
     server: {
       host: true, // 태블릿 접속용
       https: {},
