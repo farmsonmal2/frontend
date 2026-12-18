@@ -6,18 +6,26 @@ import DevPanel from '../components/tablet/DevPanel'
 import Header from '../components/tablet/Header'
 import SignStage from '../components/tablet/SignStage'
 import { selectTabletPhase, sessionActions, useSessionStore } from '../store/session'
+import { connect, disconnect, isFatalClose } from '../ws/socket'
 import styles from './Tablet.module.css'
 
 export default function Tablet() {
   const [params] = useSearchParams()
   const counter = params.get('counter')
   const dev = params.get('dev') === '1'
+  const mock = params.get('mock') === '1'
   const phase = useSessionStore(selectTabletPhase)
   const error = useSessionStore((s) => s.error)
 
   useEffect(() => {
     sessionActions.setCounter(counter)
   }, [counter])
+
+  useEffect(() => {
+    if (!counter) return
+    connect({ role: 'tablet', counter, mock })
+    return disconnect
+  }, [counter, mock])
 
   const replayEnabled = phase === 'idle' || phase === 'playing'
 
@@ -26,7 +34,7 @@ export default function Tablet() {
       <div className={styles.app}>
         <Header />
 
-        {phase === 'offline' && (
+        {phase === 'offline' && !isFatalClose(error) && (
           <p className={styles.conn} role="status">
             연결이 끊겼어요. 다시 연결하는 중이에요.
           </p>

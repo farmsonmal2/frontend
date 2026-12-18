@@ -8,14 +8,15 @@ import JournalView from '../components/officer/JournalView'
 import RecogPanel from '../components/officer/RecogPanel'
 import TalkButton from '../components/officer/TalkButton'
 import TopBar from '../components/officer/TopBar'
-import { fixtureJournal, fixtureSkill } from '../mock/officerFixtures'
 import { sessionActions, useFeature, useSessionStore } from '../store/session'
+import { connect, disconnect, isFatalClose, send } from '../ws/socket'
 import styles from './Officer.module.css'
 
 export default function Officer() {
   const [params] = useSearchParams()
   const counter = params.get('counter')
   const dev = params.get('dev') === '1'
+  const mock = params.get('mock') === '1'
   const phase = useSessionStore((s) => s.phase)
   const socket = useSessionStore((s) => s.socket)
   const error = useSessionStore((s) => s.error)
@@ -26,31 +27,22 @@ export default function Officer() {
     sessionActions.setCounter(counter)
   }, [counter])
 
+  useEffect(() => {
+    if (!counter) return
+    connect({ role: 'officer', counter, mock })
+    return disconnect
+  }, [counter, mock])
+
   const view = phase === 'waiting' ? 'waiting' : phase === 'ended' ? 'ended' : 'active'
 
-  // 상담 시작/종료 이벤트 전송은 WS 단계에서. 지금은 ?dev=1일 때만 화면을 바꿈
-  const onStart = dev
-    ? () =>
-        sessionActions.startSession({
-          sessionId: 'S-demo',
-          counterId: counter ?? 'CC-003',
-          skill: fixtureSkill,
-          startedAt: Date.now(),
-        })
-    : undefined
-  const onEnd = dev
-    ? () => {
-        sessionActions.endSession()
-        sessionActions.applyJournalReady({ journalId: 'j-1', sessionId: 'S-demo' })
-        sessionActions.setJournal(fixtureJournal)
-      }
-    : undefined
+  const onStart = () => send('session.start', { deviceType: 'monitor_web' })
+  const onEnd = () => send('session.end', { reason: 'done' })
 
   return (
     <div className={styles.root}>
       <TopBar view={view} onStart={onStart} onEnd={onEnd} />
 
-      {socket === 'closed' && (
+      {socket === 'closed' && !isFatalClose(error) && (
         <p className={styles.alert} role="status">
           연결이 끊겼어요. 다시 연결하는 중이에요.
         </p>

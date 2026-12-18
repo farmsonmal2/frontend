@@ -5,6 +5,7 @@ import {
   useSessionStore,
   type ActiveConfirm,
 } from '../../store/session'
+import { send } from '../../ws/socket'
 import AvatarPlaceholder from '../common/AvatarPlaceholder'
 import styles from './BottomBand.module.css'
 
@@ -68,8 +69,8 @@ function ConfirmBand({ confirm, disabled }: { confirm: ActiveConfirm; disabled: 
                 disabled={disabled || done}
                 aria-pressed={previewing || chosen}
                 onClick={() => {
-                  // WS 연결 전에는 보낼 곳이 없으므로 payload는 아직 사용하지 않음 (4단계에서 연결)
-                  sessionActions.tapCandidate(c.candId)
+                  const pick = sessionActions.tapCandidate(c.candId)
+                  if (pick) send('confirm.pick', pick)
                 }}
               >
                 <span className={styles.thumb} aria-hidden="true">
@@ -88,7 +89,10 @@ function ConfirmBand({ confirm, disabled }: { confirm: ActiveConfirm; disabled: 
               type="button"
               className={styles.none}
               disabled={disabled}
-              onClick={() => sessionActions.noneMatched()}
+              onClick={() => {
+                const pick = sessionActions.noneMatched()
+                if (pick) send('confirm.pick', pick)
+              }}
             >
               다시 할게요
             </button>

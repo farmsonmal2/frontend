@@ -382,6 +382,18 @@ export const sessionActions = {
     return payload
   },
 
+  // error BAD_PICK: 되묻기 창은 유지하고 처음부터 다시 고르게
+  reopenConfirm() {
+    if (!get().confirm) return
+    clearConfirmedTimer()
+    set({ phase: 'confirming', previewCandId: null, picks: {}, pickedLabels: [] })
+  },
+
+  // error CONFIRM_EXPIRED: 창 닫기
+  dropConfirm() {
+    if (get().confirm) settleConfirm()
+  },
+
   // confirm.closed: 결과는 뒤에 오는 caption.show로 표시
   closeConfirm(p: ConfirmClosedPayload) {
     const { confirm, phase } = get()
