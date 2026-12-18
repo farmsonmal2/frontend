@@ -9,7 +9,7 @@ const W = 1280
 const H = 720
 const ASPECT = W / H
 
-// 고정 자세 (kp 정규화 좌표). make-mock-kp.ts의 정자세와 같음
+// 고정 자세 (kp 정규화 좌표). make-sign-kp.ts의 몸 자세와 같음
 const BODY: Record<number, P> = {
   0: [0.5, 0.375, -0.32],
   7: [0.5375, 0.375, -0.18],

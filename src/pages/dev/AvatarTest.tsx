@@ -6,7 +6,7 @@ import { loadRecording, type KpRecording } from '../../components/tablet/avatar/
 import styles from './AvatarTest.module.css'
 
 const BASE = '/media/kp/welfare-center/'
-const MOCKS = ['신분증', '통장', '사본', '가져오다'] // make-mock-kp.ts의 가짜 데이터
+const DICT = '__P00__' // 녹화 없이 사전 설명만 보고 만든 파일
 const SPEEDS = [0.5, 1]
 const CLEAN = '__clean'
 
@@ -15,8 +15,6 @@ interface Entry {
   original: string
   clean?: string
 }
-
-const mockEntries: Entry[] = MOCKS.map((g) => ({ gloss: g, original: `${g}__P00__01.kp.json` }))
 
 export default function AvatarTest() {
   const [entries, setEntries] = useState<Entry[]>([])
@@ -47,7 +45,7 @@ export default function AvatarTest() {
       .catch((e: unknown) => setError(String(e)))
   }, [])
 
-  const entry = [...entries, ...mockEntries].find((e) => e.gloss === gloss)
+  const entry = entries.find((e) => e.gloss === gloss)
   const file = entry && ((wantClean && entry.clean) || entry.original)
 
   useEffect(() => {
@@ -78,6 +76,8 @@ export default function AvatarTest() {
     </button>
   )
   const words = (list: Entry[]) => list.map((e) => toggle(e.gloss, e.gloss === gloss, () => setGloss(e.gloss)))
+  const recorded = entries.filter((e) => !e.original.includes(DICT))
+  const fromDict = entries.filter((e) => e.original.includes(DICT))
   const isClean = !!entry?.clean && wantClean
 
   return (
@@ -85,11 +85,11 @@ export default function AvatarTest() {
       <h1 className={styles.title}>3D 아바타 테스트</h1>
       <div className={styles.actions} role="group" aria-label="녹화 단어">
         <span>녹화</span>
-        {words(entries)}
+        {words(recorded)}
       </div>
-      <div className={styles.actions} role="group" aria-label="가짜 테스트 단어">
-        <span>가짜 (진짜 수어 아님)</span>
-        {words(mockEntries)}
+      <div className={styles.actions} role="group" aria-label="사전 기반 단어">
+        <span>사전 기반 (녹화 검증 없음)</span>
+        {words(fromDict)}
       </div>
       {error && <p role="alert">{error}</p>}
       <div className={styles.stage}>
@@ -99,7 +99,7 @@ export default function AvatarTest() {
         {shown}
       </p>
       <div className={styles.actions}>
-        {toggle('원본', !isClean, () => setWantClean(false))}
+        {toggle('원본', !isClean, () => setWantClean(false), entry?.original.includes(DICT))}
         {toggle('정제본', isClean, () => setWantClean(true), !entry?.clean)}
         {toggle('처음부터 재생', false, () => setRun((r) => r + 1))}
         {toggle(loop ? '반복 재생 켜짐' : '반복 재생 꺼짐', loop, () => setLoop((v) => !v))}

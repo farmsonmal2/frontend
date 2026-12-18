@@ -1,4 +1,5 @@
 // 시연용 수어 동작 생성. 실행: node scripts/make-sign-kp.ts
+// 녹화가 있는 7개는 *__P01__05__clean, 없는 5개(사전만 보고 만듦)는 *__P00__01 파일로 저장
 // 손 모양·방향·움직임은 한국수어사전 설명(docs/sign-notes.md), 손목 위치는 P01 녹화를 참고해 손으로 만든 것.
 // 녹화의 손가락 값은 쓰지 않음(얼굴만 첫 프레임에서 가져옴). 학습·시험 데이터로 쓰지 말 것.
 // 실행하면 손목 경로를 녹화와 비교한 표도 출력함 (x·y만, 어깨 중심·어깨 너비 기준)
@@ -93,7 +94,54 @@ const 감사오 = (at: At) => pose('편손', at, [0.5, 0.1, 0.7], [0.8, 0, -0.55
 const 감사위 = 감사오([-0.38, 0])
 const 감사댐 = 감사오([-0.35, 0.27])
 
+// ── 여기부터는 녹화가 없어 사전 설명만 보고 만든 것 ──
+// 신분증: 1·5지 'ㄷ'자 옆면을 왼쪽 가슴(화면 오른쪽)에 댔다가 손목을 밖으로 돌리며 내밈
+const 신분증댐 = pose('디귿', [-0.1, 0.28], [0.95, 0.2, -0.2], [0, -0.7, 0.7])
+const 신분증밈 = pose('디귿', [-0.22, 0.45], [0.55, 0.25, 0.7], [0.1, -0.8, 0.55])
+
+// 통장: 도장(주먹으로 왼 손바닥 치기) + 책(두 손을 맞댔다가 펴기)
+const 받침 = (at: At) => pose('편손', at, [-0.75, 0, 0.65], [0, 0.85, 0.5])
+const 도장 = (at: At) => pose('주먹', at, [0.6, 0, 0.7], [0.75, 0, -0.65])
+const 책덮음 = {
+  r: pose('편손', [-0.08, 0.45], [0, 0.65, 0.7], [1, 0, 0]),
+  l: pose('편손', [0.08, 0.45], [0, 0.65, 0.7], [-1, 0, 0]),
+}
+const 책폄 = {
+  r: pose('편손', [-0.14, 0.45], [-0.45, 0.6, 0.65], [0.2, 0.7, -0.65]),
+  l: pose('편손', [0.14, 0.45], [0.45, 0.6, 0.65], [-0.2, 0.7, -0.65]),
+}
+
+// 사본: 왼 손바닥(아래) 밑에 손끝을 댔다가 내리며 모으고, 손바닥을 위로 펴서 왼손의 오른쪽(화면 왼쪽)으로
+const 원본 = pose('편손', [0.3, 0.15], [-0.85, 0, 0.55], [0, -1, 0])
+const 사본댐 = pose('C자', [-0.1, 0.48], [0.15, 0.98, 0], IN_BODY)
+const 사본내림 = pose('모음', [-0.12, 0.74], [0.15, 0.98, 0], IN_BODY)
+const 사본올림 = pose('편손', [-0.75, 0.25], [0.45, 0.1, 0.7], [0, 0.85, 0.5])
+
+// 가져오다: 구부린 오른손을 모로 세워 오른쪽에서 왼쪽으로 당기며 주먹
+const 가져 = (shape: PresetName, at: At) => pose(shape, at, [0.55, 0.15, 0.7], [0.75, 0, -0.6])
+
+// 신청: 위로 향한 왼 손바닥에 오른손 1지 끝을 대고 함께 내밈 (앞으로 = 화면에서는 조금 아래로)
+const 신청 = (dy: number) => ({
+  r: pose('검지', [-0.22, 0.02 + dy], [0.55, -0.75, 0.35], [0, -0.4, -0.9]),
+  l: pose('편손', [0.27, 0.4 + dy], [-0.75, 0, 0.65], [0, 0.85, 0.5]),
+})
+
 export const SIGNS: Record<string, Step[]> = {
+  신분증: [step(0, 12, 신분증댐, L_REST), step(12, 14, 신분증밈, L_REST)],
+  통장: [
+    step(0, 3, 도장([-0.34, 0.08]), 받침([0.25, 0.45])),
+    step(6, 4, 도장([-0.26, 0.3]), 받침([0.25, 0.45])),
+    step(7, 4, 도장([-0.26, 0.4]), 받침([0.25, 0.55])),
+    step(10, 8, 책덮음.r, 책덮음.l),
+    step(12, 12, 책폄.r, 책폄.l),
+  ],
+  사본: [
+    step(0, 10, 사본댐, 원본),
+    step(9, 6, 사본내림, 원본),
+    step(12, 12, 사본올림, 원본),
+  ],
+  가져오다: [step(0, 10, 가져('C자', [-0.72, 0.22]), L_REST), step(14, 14, 가져('주먹', [-0.18, 0.36]), L_REST)],
+  신청: [step(0, 12, 신청(0).r, 신청(0).l), step(12, 14, 신청(0.16).r, 신청(0.16).l)],
   장애인연금: [
     step(0, 8, 장애1.r, 장애1.l),
     step(7, 6, 장애2.r, 장애2.l),
@@ -281,10 +329,16 @@ function body(r: State, l: State) {
 
 const index: Record<string, string> = JSON.parse(readFileSync(new URL('index.json', DIR), 'utf8'))
 
+const load = (name: string) => JSON.parse(readFileSync(new URL(name, DIR), 'utf8'))
+const firstFace = (frames: { face?: number[] }[]) => frames.find((f) => f.face)?.face
+// 녹화가 없는 단어가 빌려 쓰는 얼굴과 파일 머리말
+const faceFrom = load('감사__P01__05.kp.json')
+
 for (const [gloss, steps] of Object.entries(SIGNS)) {
+  const recorded = gloss in SEGMENTS
   const source = `${gloss}__P01__05.kp.json`
-  const rec = JSON.parse(readFileSync(new URL(source, DIR), 'utf8'))
-  const face = rec.frames.find((f: { face?: number[] }) => f.face)?.face
+  const rec = recorded ? load(source) : faceFrom
+  const face = firstFace(rec.frames)
 
   const states: [State, State][] = []
   const stepAt: number[] = [] // 자세마다 도착한 프레임
@@ -311,21 +365,25 @@ for (const [gloss, steps] of Object.entries(SIGNS)) {
     face,
   }))
   const ms = Math.round((frames.length * 1000) / FPS)
-  const name = `${gloss}__P01__05__clean.kp.json`
+  const name = recorded ? `${gloss}__P01__05__clean.kp.json` : `${gloss}__P00__01.kp.json`
   writeFileSync(
     new URL(name, DIR),
     JSON.stringify({
       ...rec,
+      ...(!recorded && { glosses: [gloss], signer: 'P00' }),
       fps: FPS,
       segments: [{ gloss, startMs: 0, endMs: ms }],
-      meta: { note: `한국수어사전 설명과 ${source}의 손목 위치를 참고해 손으로 만든 시연용 동작. 학습·시험에 쓰지 않음` },
+      meta: {
+        note: `한국수어사전 설명${recorded ? `과 ${source}의 손목 위치를 참고해` : '만 보고(녹화 검증 없음)'} 손으로 만든 동작. 학습·시험에 쓰지 않음`,
+      },
       frames,
     }),
   )
   index[gloss] = name
 
   const drawn = retarget(frames) // 아바타가 실제로 그리는 좌표
-  for (const [label, side, from, to, a, b, note] of SEGMENTS[gloss]) {
+  if (!recorded) table.push(`| ${gloss} | - | - | - | - | - | 사전 기반, 녹화 검증 없음 |`)
+  for (const [label, side, from, to, a, b, note] of SEGMENTS[gloss] ?? []) {
     const real = [from, to].map((n) => wristAt(rec.frames, [rec.frames[n]], n, side))
     const made = [a, b].map((k) => wristAt(drawn, drawn.slice(0, 1), stepAt[k], side))
     const [moveReal, moveMade] = [real, made].map(([p, q]) => [q[0] - p[0], q[1] - p[1]])
