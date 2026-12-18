@@ -2,6 +2,7 @@
 // 진짜 수어가 아니라 손으로 만든 움직임이다. 학습·시험 데이터로 쓰지 말 것.
 // 형식은 API 명세 6.3 (프레임은 frontend-contract.md 10절 KpFrame).
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { finger, FINGERS, HAND_SCALE, mix, reach, smooth, thumb, THUMB_FIST, THUMB_OPEN, unit, type V } from './hand-shape.ts'
 
 const W = 1280
 const H = 720
@@ -14,8 +15,6 @@ type P = [x: number, y: number, z: number] // x, y는 1280×720 픽셀, z는 Med
 const round = (v: number) => Math.round(v * 10000) / 10000
 const flat = (points: P[]) => points.flatMap(([x, y, z]) => [round(x / W), round(y / H), round(z)])
 
-const mix = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-const smooth = (t: number) => t * t * (3 - 2 * t)
 
 // 키프레임 [진행률, 위치] 사이를 부드럽게
 function path(u: number, keys: [number, P][]): P {
@@ -59,65 +58,6 @@ const motions: Record<string, (u: number) => { r: P; l: P }> = {
 }
 
 // ── 손 ──
-// 손 안의 좌표 [s 엄지 쪽, a 손가락 방향, n 손바닥 앞] (px)
-type V = [s: number, a: number, n: number]
-const HAND_SCALE = 0.95
-const add = (p: V, d: V, len: number): V => [p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len]
-const unit = (v: V): V => {
-  const l = Math.hypot(...v) || 1
-  return [v[0] / l, v[1] / l, v[2] / l]
-}
-const clamp = (t: number) => Math.min(Math.max(t, 0), 1)
-// 마디 k(0 뿌리, 1 가운데, 2 끝)는 조금씩 늦게 접힘
-const joint = (curl: number, k: number) => smooth(clamp((curl - 0.15 * k) / 0.7))
-
-// 검지, 중지, 약지, 새끼
-const FINGERS: { base: V; len: number[]; spread: number }[] = [
-  { base: [22, 55, 0], len: [28, 20, 16], spread: 10 },
-  { base: [4, 58, 0], len: [31, 22, 17], spread: 1 },
-  { base: [-14, 54, 0], len: [28, 20, 16], spread: -8 },
-  { base: [-31, 47, 0], len: [21, 16, 14], spread: -18 },
-]
-const BEND = [80, 100, 70] // 마디별 최대 굽힘(도)
-
-function finger(f: (typeof FINGERS)[number], curl: number): V[] {
-  const side = ((f.spread * (1 - curl * 0.8)) * Math.PI) / 180
-  const points: V[] = [f.base]
-  let angle = 0
-  f.len.forEach((len, k) => {
-    angle += (BEND[k] * joint(curl, k) * Math.PI) / 180
-    const d: V = [Math.sin(side) * Math.cos(angle), Math.cos(side) * Math.cos(angle), Math.sin(angle)]
-    points.push(add(points[k], d, len))
-  })
-  return points
-}
-
-const THUMB_BASE: V = [24, 16, 0]
-const THUMB_LEN = [30, 24, 19]
-const THUMB_OPEN: V[] = [[0.78, 0.62, 0], [0.62, 0.78, 0], [0.48, 0.88, 0]]
-const THUMB_FIST: V[] = [[0.25, 0.8, 0.55], [-0.5, 0.65, 0.57], [-0.9, 0.2, 0.4]]
-
-function thumb(target: V[], amount: number): V[] {
-  const points: V[] = [THUMB_BASE]
-  THUMB_LEN.forEach((len, k) => {
-    const d = unit(mix(THUMB_OPEN[k], target[k], joint(amount, k)))
-    points.push(add(points[k], d, len))
-  })
-  return points
-}
-
-// 엄지 끝이 goal에 닿는 마디 방향 (FABRIK)
-function reach(goal: V): V[] {
-  const p = thumb(THUMB_FIST, 0.5)
-  const toward = (from: V, to: V, len: number): V => add(from, unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]), len)
-  for (let n = 0; n < 30; n++) {
-    p[3] = goal
-    for (let k = 2; k >= 1; k--) p[k] = toward(p[k + 1], p[k], THUMB_LEN[k])
-    for (let k = 1; k <= 3; k++) p[k] = toward(p[k - 1], p[k], THUMB_LEN[k - 1])
-  }
-  return [0, 1, 2].map((k) => unit([p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1], p[k + 1][2] - p[k][2]]))
-}
-
 interface Shape {
   curl: [number, number, number, number] // 검지~새끼, 0 폄 ~ 1 접음
   thumb: V[]

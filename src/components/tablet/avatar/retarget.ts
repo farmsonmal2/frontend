@@ -27,7 +27,7 @@ const WRIST_LOW = 0.32
 const HALF_WIDTH = 0.9 * SHOULDER_W // 손·팔이 벌어지는 한계
 const Z_GAIN = 0.35 // 녹화의 깊이는 값이 커서 줄여 씀
 const ELBOW_Z: [number, number] = [-0.38, -0.15]
-const WRIST_Z: [number, number] = [-0.47, -0.25] // 몸 앞쪽
+const WRIST_Z = -0.36 // 손목 깊이는 녹화를 쓰지 않고 몸 앞 일정한 거리
 const HAND_Z = 0.07 // 손목 기준 손 깊이 한계
 const NOD = 0.012
 const WRONG_HAND = 0.8 * SHOULDER_W
@@ -83,17 +83,8 @@ export function retarget(frames: KpFrame[]): KpFrame[] {
   ]
 
   // ── 프레임마다: 팔·손·얼굴·끄덕임만 뽑아서 떨림 보정 ──
-  const arm = (i: number, low: number, z: [number, number]) =>
-    smooth(
-      frames.map((f) => {
-        const [x, y, depth] = move(point(f, f.pose, i))
-        return [clamp(x, -HALF_WIDTH, HALF_WIDTH), Math.min(y, low), clamp(depth, ...z)]
-      }),
-    )
-  const elbows = [arm(13, ELBOW_LOW, ELBOW_Z), arm(14, ELBOW_LOW, ELBOW_Z)]
-  const wrists = [arm(15, WRIST_LOW, WRIST_Z), arm(16, WRIST_LOW, WRIST_Z)]
-  const hands = (['lh', 'rh'] as const).map((side) =>
-    smooth(
+  // 손이 안 잡힌 프레임은 마지막으로 잡힌 프레임의 손·팔을 그대로 씀. source[side][n] = 가져올 프레임
+  const rawHands = (['lh', 'rh'] as const).map((side) =>
       frames.map((f) => {
         const src = f[side]
         if (!src) return undefined
@@ -109,8 +100,25 @@ export function retarget(frames: KpFrame[]): KpFrame[] {
           return [p[0] + dx, p[1] + dy, clamp(src[i * 3 + 2] * scale, -HAND_Z, HAND_Z)]
         }).flat()
       }),
-    ),
   )
+  const source = rawHands.map((track) => {
+    let last: number | null = null
+    return track.map((hand, n) => {
+      if (hand) last = n
+      return last ?? n
+    })
+  })
+  const hold = <T,>(track: T[], side: number) => source[side].map((n) => track[n])
+  const hands = rawHands.map((track, side) => smooth(hold(track, side)))
+  const arm = (i: number, side: number, low: number, z: [number, number]) => {
+    const track = frames.map((f) => {
+      const [x, y, depth] = move(point(f, f.pose, i))
+      return [clamp(x, -HALF_WIDTH, HALF_WIDTH), Math.min(y, low), clamp(depth, ...z)]
+    })
+    return smooth(hold(track, side))
+  }
+  const elbows = [arm(13, 0, ELBOW_LOW, ELBOW_Z), arm(14, 1, ELBOW_LOW, ELBOW_Z)]
+  const wrists = [arm(15, 0, WRIST_LOW, [WRIST_Z, WRIST_Z]), arm(16, 1, WRIST_LOW, [WRIST_Z, WRIST_Z])]
   const faces = smooth(
     frames.map((f) => {
       const src = f.face

@@ -30,8 +30,8 @@ const SHOULDER_DROP = 0.05
 const BROW_TILT = 0.1 // 눈썹 기울기 한계(라디안). 화나 보이지 않게
 const HEAD_R = 0.1 // 머리 모양을 만드는 기준 크기 (그릴 때 늘리고 줄임)
 const HEAD_TALL = 1.08
-// 손 길이(손목 → 중지 끝)는 녹화와 상관없이 머리 높이의 0.75배
-const HAND_LENGTH = 0.75 * HEAD_DIAMETER * HEAD_TALL // 어깨 너비 배
+// 손 길이(손목 → 중지 끝)는 녹화와 상관없이 머리 높이의 0.9배
+const HAND_LENGTH = 0.9 * HEAD_DIAMETER * HEAD_TALL // 어깨 너비 배
 const PALM_SPAN = 0.097 // 손 굵기의 기준: 손목~중지 뿌리 길이
 const UP = new THREE.Vector3(0, 1, 0)
 const HAIR = '#3a2317' // 짙은 갈색 (아바타 전용)
