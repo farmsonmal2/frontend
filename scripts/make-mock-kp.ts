@@ -133,7 +133,7 @@ const PINCH: Shape = {
   curl: [PINCH_INDEX, 0.95, 0.95, 0.95],
   thumb: reach(finger(FINGERS[0], PINCH_INDEX)[3]),
   bend: 1,
-  yaw: 65,
+  yaw: 35,
 }
 
 function mixShape(a: Shape, b: Shape, t: number): Shape {
@@ -156,7 +156,10 @@ function shapePath(u: number, keys: [number, Shape][]): Shape {
   return keys[keys.length - 1][1]
 }
 
-// MediaPipe 순서 21점. side: 1 오른손, -1 왼손. 손바닥이 앞, 손가락은 몸 가운데 위쪽
+// 손등이 보는 사람 쪽: 손가락 축으로 반 바퀴 더 돌림. 굽힘은 그대로 손바닥 쪽
+const back = (s: Shape): Shape => ({ ...s, yaw: s.yaw + 180 })
+
+// MediaPipe 순서 21점. side: 1 오른손, -1 왼손. yaw 0이면 손바닥이 앞, 손가락은 몸 가운데 위쪽
 function hand(wrist: P, side: 1 | -1, shape: Shape): P[] {
   const dx = 0.5 * side
   const dy = -Math.sqrt(1 - dx * dx)
@@ -180,9 +183,9 @@ function hand(wrist: P, side: 1 | -1, shape: Shape): P[] {
 
 // 단어별 손 모양 변화
 const shapes: Record<string, (u: number) => { r: Shape; l: Shape }> = {
-  // 주먹 → 검지만 펴기
+  // 주먹 → 검지만 펴기 (손등)
   신분증: (u) => ({
-    r: shapePath(u, [[0, RELAXED], [0.25, FIST], [0.42, FIST], [0.67, POINT], [0.85, POINT], [1, RELAXED]]),
+    r: shapePath(u, [[0, RELAXED], [0.22, back(FIST)], [0.42, back(FIST)], [0.64, back(POINT)], [0.8, back(POINT)], [1, RELAXED]]),
     l: RELAXED,
   }),
   // 손바닥 폈다 오므리기
@@ -195,9 +198,9 @@ const shapes: Record<string, (u: number) => { r: Shape; l: Shape }> = {
     r: shapePath(u, [[0, RELAXED], [0.25, PINCH], [0.8, PINCH], [1, RELAXED]]),
     l: RELAXED,
   }),
-  // 다섯 손가락 폈다 쥐기
+  // 다섯 손가락 폈다 쥐기 (손등)
   가져오다: (u) => {
-    const s = shapePath(u, [[0, RELAXED], [0.22, OPEN], [0.42, OPEN], [0.75, FIST], [0.86, FIST], [1, RELAXED]])
+    const s = shapePath(u, [[0, RELAXED], [0.22, back(OPEN)], [0.4, back(OPEN)], [0.68, back(FIST)], [0.8, back(FIST)], [1, RELAXED]])
     return { r: s, l: s }
   },
 }

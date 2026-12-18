@@ -20,6 +20,10 @@ const HAND_BONES = [
   [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
 ]
 
+// 손바닥 면: 손목과 손가락 뿌리(5·9·13·17)
+const PALM = [0, 5, 9, 13, 17]
+const PALM_HALF = 0.014 // 면 두께의 절반
+
 export interface Avatar {
   group: THREE.Group
   update: (frame: KpFrame) => void
@@ -35,6 +39,9 @@ export function createAvatar(color: THREE.Color): Avatar {
   const arm = material(0.18)
   const skin = material(0.55)
   const knuckle = material(0.25) // 손가락 관절은 마디보다 진하게
+  const palmMat = material(0.8) // 손바닥은 밝게
+  const backMat = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.55), roughness: 0.8 }) // 손등은 어둡게
+  const palmGeos: THREE.BufferGeometry[] = []
   const mark = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.35), roughness: 0.8 })
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
@@ -73,14 +80,28 @@ export function createAvatar(color: THREE.Color): Avatar {
     elbow: ball(0.04, arm),
     wrist: ball(0.032, arm),
   })
-  const makeHand = () => {
+  // 손바닥 쪽과 손등 쪽을 면 두 장으로. 삼각형 앞면이 바깥을 향하도록 감는 방향을 정함
+  const makePalmSide = (mat: THREE.Material, reversed: boolean) => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PALM.length * 3), 3))
+    geo.setIndex([1, 2, 3].flatMap((i) => (reversed ? [0, i + 1, i] : [0, i, i + 1])))
+    palmGeos.push(geo)
+    const mesh = add(geo, mat)
+    mesh.frustumCulled = false // 점이 매 프레임 바뀜
+    return mesh
+  }
+  // 오른손은 0→5→17 순서가 손바닥에서 볼 때 반시계, 왼손은 반대
+  const makeHand = (right: boolean) => {
     const joints = Array.from({ length: 21 }, (_, i) => ball(i === 0 ? 0.026 : 0.0165, i === 0 ? skin : knuckle))
     const bones = HAND_BONES.map(() => bone(0.013, skin))
     const first = group.children.length - joints.length - bones.length
-    return { joints, bones, meshes: group.children.slice(first) }
+    const meshes = group.children.slice(first)
+    const palm = makePalmSide(palmMat, !right)
+    const dorsum = makePalmSide(backMat, right)
+    return { right, joints, bones, palm, dorsum, meshes: [...meshes, palm, dorsum] }
   }
   const arms = { l: makeArm(), r: makeArm() }
-  const hands = { l: makeHand(), r: makeHand() }
+  const hands = { l: makeHand(false), r: makeHand(true) }
 
   const brows = Array.from({ length: 10 }, () => ball(0.006, mark))
   const eyes = [ball(0.011, mark), ball(0.011, mark)]
@@ -92,6 +113,19 @@ export function createAvatar(color: THREE.Color): Avatar {
   const shoulderMid = new THREE.Vector3()
   const hipMid = new THREE.Vector3()
   const facePoint = new THREE.Vector3()
+  const normal = new THREE.Vector3()
+  const edge = new THREE.Vector3()
+
+  // offset: 손바닥이 향하는 방향으로 면을 띄우는 거리
+  function setPalm(mesh: THREE.Mesh, offset: number) {
+    const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    PALM.forEach((p, i) => {
+      const v = handPoints[p]
+      position.setXYZ(i, v.x + normal.x * offset, v.y + normal.y * offset, v.z + normal.z * offset)
+    })
+    position.needsUpdate = true
+    mesh.geometry.computeVertexNormals()
+  }
 
   function update(f: KpFrame) {
     const aspect = f.frameW / f.frameH
@@ -124,6 +158,11 @@ export function createAvatar(color: THREE.Color): Avatar {
           hand.joints[i].position.copy(handPoints[i])
         }
         HAND_BONES.forEach(([a, b], i) => hand.bones[i](handPoints[a], handPoints[b]))
+        normal.subVectors(handPoints[5], handPoints[0])
+        normal.cross(edge.subVectors(handPoints[17], handPoints[0])).normalize()
+        if (!hand.right) normal.negate()
+        setPalm(hand.palm, PALM_HALF)
+        setPalm(hand.dorsum, -PALM_HALF)
         wrist = hand.joints[0].position
       }
       const a = arms[side]
@@ -161,7 +200,8 @@ export function createAvatar(color: THREE.Color): Avatar {
     update,
     dispose() {
       torsoGeo.dispose()
-      for (const m of [body, arm, skin, knuckle, mark]) m.dispose()
+      for (const g of palmGeos) g.dispose()
+      for (const m of [body, arm, skin, knuckle, palmMat, backMat, mark]) m.dispose()
     },
   }
 }
