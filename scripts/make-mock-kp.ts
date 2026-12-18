@@ -265,6 +265,7 @@ function face(): P[] {
 mkdirSync(OUT, { recursive: true })
 const startTs = Date.parse('2026-12-19T10:00:00+09:00')
 
+const index: Record<string, string> = {} // gloss → 파일 이름
 for (const [gloss, motion] of Object.entries(motions)) {
   const frames = Array.from({ length: FRAMES }, (_, i) => {
     const u = i / (FRAMES - 1)
@@ -297,5 +298,7 @@ for (const [gloss, motion] of Object.entries(motions)) {
   }
   const name = `${gloss}__P00__01.kp.json`
   writeFileSync(new URL(name, OUT), JSON.stringify(recording))
+  index[gloss] = name
   console.log(name, frames.length)
 }
+writeFileSync(new URL('index.json', OUT), JSON.stringify(index, null, 2) + '\n')

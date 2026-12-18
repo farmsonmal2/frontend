@@ -8,6 +8,7 @@ export interface KpRecording {
   kind: 'word' | 'sentence'
   glosses: string[]
   fps: number
+  meta?: { mock?: boolean; note?: string } // mock이면 "시연용" 표시
   frames: KpFrame[]
 }
 
