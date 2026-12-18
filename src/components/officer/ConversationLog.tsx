@@ -50,9 +50,8 @@ function Entry({ e, wait }: { e: LogEntry; wait: ConfirmWait | null }) {
   if (e.kind === 'deaf') return <DeafCard e={e} wait={wait} />
   return (
     <li className={`${styles.card} ${styles.mine}`}>
-      <p className={styles.meta}>나 · {fmtClock(e.at)}</p>
+      <p className={styles.meta}>나 · {fmtClock(e.at)} · 태블릿에 수어로 보여 줬어요</p>
       <p className={styles.text}>{e.text}</p>
-      <p className={styles.note}>태블릿에 수어로 보여 줬어요</p>
     </li>
   )
 }

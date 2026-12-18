@@ -13,9 +13,7 @@ export default function RecogPanel() {
   const recog = useSessionStore((s) => s.recog)
 
   return (
-    <div className={styles.row}>
-      <CameraView />
-
+    <CameraView>
       <section className={styles.status} aria-label="수어 인식 상태">
         <p className={styles.label}>수어 인식</p>
         <p className={styles.state} aria-live="polite">
@@ -29,6 +27,6 @@ export default function RecogPanel() {
           </p>
         )}
       </section>
-    </div>
+    </CameraView>
   )
 }

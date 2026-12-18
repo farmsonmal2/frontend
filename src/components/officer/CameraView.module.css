@@ -6,10 +6,25 @@
 
 .view {
   position: relative;
+  width: 260px;
+  flex: none;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius);
   background: var(--ink);
+}
+
+/* 켜져 있을 때: 높이 = 화면 높이의 40%까지. 낮은 화면에서는 대화 기록 자리(약 300px)를 먼저 남김 */
+.big {
+  --cam-h: clamp(200px, calc(100vh - 600px), 40vh);
+  width: min(100%, calc(var(--cam-h) * 16 / 9));
+  align-self: center;
+}
+
+.bar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
 }
 
 /* video와 canvas를 똑같이 맞추고 똑같이 반전해야 점이 손에 겹침 */
@@ -34,7 +49,9 @@
 }
 
 .btn {
+  flex: none;
   min-height: var(--touch-min);
+  padding: 0 18px;
   background: #fff;
   border: 1px solid var(--ink);
   border-radius: var(--radius);

@@ -19,11 +19,12 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .card {
-  padding: 12px 16px;
+  flex: none;
+  padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: #fff;
@@ -39,7 +40,7 @@
 }
 
 .meta {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -58,13 +59,13 @@
 }
 
 .note {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: 14px;
 }
 
 .confirmed {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   color: var(--ok);
   font-size: 14px;
   font-weight: 500;

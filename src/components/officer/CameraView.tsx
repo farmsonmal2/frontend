@@ -1,11 +1,12 @@
 // 웹캠 미리보기 + 손 좌표 점. 거울 반전은 화면(CSS)만, 전송 좌표는 원본
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { onKpFrame, startWebcam, stopKpInput, useKpInput } from './kpInput'
 import styles from './CameraView.module.css'
 
 const DOT = 6 // 영상 1280px 기준 점 반지름
 
-export default function CameraView() {
+// children: 버튼 오른쪽에 붙는 인식 상태. 켜져 있을 때만 영상을 크게
+export default function CameraView({ children }: { children?: ReactNode }) {
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const mode = useKpInput((s) => s.mode)
@@ -40,7 +41,7 @@ export default function CameraView() {
   const on = mode !== 'off'
   return (
     <div className={styles.root}>
-      <div className={styles.view}>
+      <div className={`${styles.view} ${on ? styles.big : ''}`}>
         <video ref={video} className={styles.layer} muted playsInline aria-label="웹캠 미리보기" />
         <canvas ref={canvas} className={styles.layer} width={1280} height={720} aria-hidden="true" />
         <span className={styles.tag}>
@@ -50,9 +51,12 @@ export default function CameraView() {
           {mode === 'replay' && '녹화 재생 중'}
         </span>
       </div>
-      <button type="button" className={styles.btn} onClick={() => (on ? stopKpInput() : void startWebcam(video.current!))}>
-        {on ? '정지' : '웹캠 시작'}
-      </button>
+      <div className={styles.bar}>
+        <button type="button" className={styles.btn} onClick={() => (on ? stopKpInput() : void startWebcam(video.current!))}>
+          {on ? '정지' : '웹캠 시작'}
+        </button>
+        {children}
+      </div>
       {error && (
         <p className={styles.error} role="alert">
           {error}
