@@ -7,6 +7,7 @@ import type { KpFrame } from '../../../types/contract'
 const Z_SCALE = 0.4 // 몸·손 깊이 배율
 // 비율은 모두 어깨 너비(pose 11·12 거리) 기준이라 실제 데이터에서도 유지됨
 const HEAD_DIAMETER = 0.6
+const SMILE = 0.08 // 입꼬리를 올리는 정도
 const NECK_SHOW = 0.08 // 목둘레 앞쪽 위로 보이는 목
 const NECK_R = 0.135
 const NECK_BASE = 0.2 // 어깨 관절에서 목둘레까지 높이
@@ -510,7 +511,8 @@ export function createAvatar(color: THREE.Color): Avatar {
     const line = [-0.5, -0.25, 0, 0.25, 0.5].map((k) => {
       const x = center.x + size.x * k
       const near = [...mouth].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).slice(0, 2)
-      return new THREE.Vector3(x, (near[0].y + near[1].y) / 2, 0)
+      // 입꼬리만 아주 살짝 올림 (가운데 0, 양 끝이 입 너비의 8%)
+      return new THREE.Vector3(x, (near[0].y + near[1].y) / 2 + SMILE * size.x * (2 * k) ** 2, 0)
     })
     // 다문 입술의 높이/너비(약 0.4)보다 클 때만 벌어짐
     const open = THREE.MathUtils.clamp((size.y / (size.x || 1) - 0.45) / 0.35, 0, 1)
