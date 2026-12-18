@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { KpFrame } from '../../../types/contract'
+import { FACE_EYE_Y, FACE_SPAN } from './retarget'
 
 const Z_SCALE = 0.4 // 몸·손 깊이 배율
 // 비율은 모두 어깨 너비(pose 11·12 거리) 기준이라 실제 데이터에서도 유지됨
@@ -81,7 +82,9 @@ function place(out: THREE.Vector3, f: KpFrame, src: number[], i: number, zScale 
   return out.set((src[i * 3] - 0.5) * (f.frameW / f.frameH), -(src[i * 3 + 1] - 0.5), zBase - src[i * 3 + 2] * zScale)
 }
 
-// 화면에 담을 범위: 머리 위부터 아래쪽 팔꿈치(13·14) 밑 어깨 너비 10%까지
+// 화면에 담을 범위: 머리 위부터 내린 팔꿈치 밑 어깨 너비 10%까지. 몸이 고정이라 늘 같음
+const FRAME_DROP = 1.0 // 어깨에서 화면 아래 끝까지 (어깨 너비 배)
+const FRAME_HALF = 0.95 // 손이 벌어지는 폭의 절반 (어깨 너비 배)
 export interface Framing {
   top: number
   cut: number // 화면 아래 끝
@@ -92,30 +95,20 @@ export interface Framing {
 }
 
 export function measure(frames: KpFrame[]): Framing {
-  const v = new THREE.Vector3()
-  const at = (f: KpFrame, i: number) => place(new THREE.Vector3(), f, f.pose, i)
   const first = frames[0]
-  const [left, right] = [at(first, 11), at(first, 12)]
+  const at = (i: number) => place(new THREE.Vector3(), first, first.pose, i)
+  const [left, right] = [at(11), at(12)]
   const width = left.distanceTo(right)
   const mid = left.clone().add(right).multiplyScalar(0.5)
   const radius = (HEAD_DIAMETER / 2) * width
   const chin = mid.y + (NECK_BASE - NECK_DIP + NECK_SHOW) * width
-  let elbow = Infinity
-  let half = width * 0.625
-  for (const f of frames) {
-    for (const i of [13, 14]) elbow = Math.min(elbow, place(v, f, f.pose, i).y)
-    for (const i of [13, 14, 15, 16]) half = Math.max(half, Math.abs(place(v, f, f.pose, i).x - mid.x))
-    for (const hand of [f.lh, f.rh]) {
-      if (hand) for (let i = 0; i < 21; i++) half = Math.max(half, Math.abs(place(v, f, hand, i).x - mid.x))
-    }
-  }
   return {
     top: chin + radius * HEAD_TALL * 2.1, // 머리카락까지
-    cut: elbow - 0.1 * width,
+    cut: mid.y - FRAME_DROP * width,
     centerX: mid.x,
     frontZ: mid.z + 0.19 * width,
-    headZ: at(first, 7).add(at(first, 8)).z / 2 + radius * 0.5,
-    halfWidth: half + 0.03,
+    headZ: at(7).add(at(8)).z / 2 + radius * 0.5,
+    halfWidth: FRAME_HALF * width + 0.03,
   }
 }
 
@@ -472,17 +465,13 @@ export function createAvatar(color: THREE.Color): Avatar {
     const face = f.face
     for (const m of faceMeshes) m.visible = !!face
     if (!face) return
-    // 실제 얼굴은 귀 간격에 비해 위아래로 길어서, 눈~입꼬리 거리로 크기를 맞추고 눈 높이에 붙임
-    const at = (i: number) => toWorld(new THREE.Vector3(), face, i)
-    let eyeY = 0
-    for (let i = 10; i < 22; i++) eyeY += at(i).y / 12
-    const span = eyeY - (at(LIPS).y + at(LIPS + 6).y) / 2
-    const fitFace = span > 0 ? (EYE_TO_MOUTH * radius) / span : 1
+    // 얼굴 좌표는 retarget이 눈 위치·크기를 맞춰 둠. 배율은 고정이라 매 프레임 흔들리지 않음
+    const fitFace = (EYE_TO_MOUTH * radius) / FACE_SPAN
     const unitSize = radius / HEAD_R
     const flat = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => {
-        const p = at(from + i)
-        return p.set(head.x + (p.x - earMid.x) * fitFace, head.y + EYE_AT * radius + (p.y - eyeY) * fitFace, 0)
+        const p = toWorld(new THREE.Vector3(), face, from + i)
+        return p.set(head.x + p.x * fitFace, head.y + EYE_AT * radius + (p.y + FACE_EYE_Y) * fitFace, 0)
       })
     const onHead = (p: THREE.Vector3, lift = 0.002) => {
       const dx = (p.x - head.x) / radius

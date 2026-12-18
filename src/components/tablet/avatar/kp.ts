@@ -1,6 +1,7 @@
 // .kp.json 읽기, 프레임 보간, 파일 이어 붙이기
 import * as THREE from 'three'
 import type { KpFrame } from '../../../types/contract'
+import { retarget } from './retarget'
 
 export interface KpRecording {
   format: 'sonmal-kp'
@@ -21,7 +22,7 @@ export async function loadRecording(url: string): Promise<KpRecording> {
   if (data.format !== 'sonmal-kp' || data.version !== 1 || !data.frames?.length) {
     throw new Error(`${url}: sonmal-kp v1 파일이 아니에요`)
   }
-  return data
+  return { ...data, frames: retarget(data.frames) } // 몸은 고정, 팔·손만 녹화대로
 }
 
 function lerpArray(a: number[] | undefined, b: number[] | undefined, t: number): number[] | undefined {
