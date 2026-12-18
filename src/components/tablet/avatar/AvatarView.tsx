@@ -10,19 +10,21 @@ export default function AvatarView({
   recordings,
   loop,
   run,
+  speed,
   onIndex,
 }: {
   recordings: KpRecording[]
   loop: boolean
   run: number // 바뀌면 처음부터
+  speed: number // 재생 배율. 보간은 시간 기준이라 느려도 부드러움
   onIndex?: (i: number) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   // 재생 값은 ref로 넘겨 3D 장면을 다시 만들지 않음
-  const play = useRef({ loop, run, onIndex })
+  const play = useRef({ loop, run, speed, onIndex })
   useEffect(() => {
-    play.current = { loop, run, onIndex }
+    play.current = { loop, run, speed, onIndex }
   })
 
   useEffect(() => {
@@ -101,7 +103,7 @@ export default function AvatarView({
         run = state.run
         time = 0
       } else if (last !== null) {
-        time += Math.min((now - last) / 1000, 0.1) // 탭을 벗어났다 오면 건너뛰지 않게
+        time += Math.min((now - last) / 1000, 0.1) * state.speed // 탭을 벗어났다 오면 건너뛰지 않게
       }
       last = now
       const total = duration(recordings, state.loop)

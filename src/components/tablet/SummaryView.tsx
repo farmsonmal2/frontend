@@ -8,6 +8,7 @@ const AUTO_BACK_MS = 60_000
 
 export default function SummaryView() {
   const summary = useSessionStore((s) => s.summary)
+  const slow = useSessionStore((s) => s.slow)
   const [run, setRun] = useState(0)
   const [index, setIndex] = useState(-1)
 
@@ -78,6 +79,11 @@ export default function SummaryView() {
             }}
           >
             수어로 다시 보기
+          </button>
+        )}
+        {clips.length > 0 && (
+          <button type="button" className={styles.slow} aria-pressed={slow} onClick={() => sessionActions.toggleSlow()}>
+            천천히 보기
           </button>
         )}
         <button type="button" className={styles.home} onClick={() => sessionActions.backToStart()}>

@@ -129,6 +129,7 @@
 }
 
 .replay,
+.slow,
 .home {
   min-height: var(--touch-confirm);
   padding: 0 28px;
@@ -141,6 +142,17 @@
 .replay {
   background: var(--ink);
   border: 1px solid var(--ink);
+  color: #fff;
+}
+
+.slow {
+  background: #fff;
+  border: 1px solid var(--ink);
+}
+
+.slow[aria-pressed='true'] {
+  background: var(--avatar);
+  border-color: var(--avatar);
   color: #fff;
 }
 

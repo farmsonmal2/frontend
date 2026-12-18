@@ -27,10 +27,15 @@
   height: 100%;
 }
 
-.replay {
+.tools {
   position: absolute;
   top: 16px;
   left: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.tool {
   min-height: var(--touch-min);
   display: inline-flex;
   align-items: center;
@@ -43,9 +48,15 @@
   cursor: pointer;
 }
 
-.replay:disabled {
+.tool:disabled {
   color: var(--muted);
   cursor: default;
+}
+
+.tool[aria-pressed='true'] {
+  background: var(--avatar);
+  border-color: var(--avatar);
+  color: #fff;
 }
 
 .chips {

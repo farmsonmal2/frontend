@@ -7,16 +7,19 @@ import type { KpFrame } from '../../../types/contract'
 const Z_SCALE = 0.4 // 몸·손 깊이 배율
 // 비율은 모두 어깨 너비(pose 11·12 거리) 기준이라 실제 데이터에서도 유지됨
 const HEAD_DIAMETER = 0.6
-const NECK_SHOW = 0.08 // 칼라 위로 보이는 목
+const NECK_SHOW = 0.08 // 목둘레 앞쪽 위로 보이는 목
 const NECK_R = 0.135
 const NECK_BASE = 0.2 // 어깨 관절에서 목둘레까지 높이
+const HOLE_R = 0.148 // 목둘레 구멍 (목보다 살짝 큼)
+const NECK_DIP = 0.04 // 목둘레 앞쪽이 내려간 깊이
+const BAND = 0.035 // 목둘레 띠 폭
+const AROUND = 48
 const SHOULDER_R = 0.125
 const ELBOW_R = 0.095
 const SHOULDER_DROP = 0.05
 const BROW_TILT = 0.1 // 눈썹 기울기 한계(라디안). 화나 보이지 않게
 const HEAD_R = 0.1 // 머리 모양을 만드는 기준 크기 (그릴 때 늘리고 줄임)
 const HEAD_TALL = 1.08
-const COLLAR_R = 0.049 // 칼라를 만드는 기준 크기
 const PALM_SPAN = 0.097 // 손 굵기의 기준: 손목~중지 뿌리 길이
 const UP = new THREE.Vector3(0, 1, 0)
 const HAIR = '#3a2317' // 짙은 갈색 (아바타 전용)
@@ -53,7 +56,6 @@ function directions(detail: number): THREE.Vector3[] {
   return [...seen.values()]
 }
 const PALM_DIRS = directions(2)
-const BODY_DIRS = directions(3)
 
 // 공 여러 개를 감싼 매끈한 덩어리 [중심, 반지름]
 function blob(balls: [THREE.Vector3, number][], dirs: THREE.Vector3[]): THREE.BufferGeometry {
@@ -76,9 +78,12 @@ export function createAvatar(color: THREE.Color): Avatar {
   const group = new THREE.Group()
   const matte = (c: THREE.ColorRepresentation) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0 })
   const cloth = matte(color)
+  cloth.side = THREE.DoubleSide // 목둘레 구멍 안쪽도 옷으로 보이게
+  const band = matte(color.clone().multiplyScalar(0.82)) // 목둘레 띠는 아주 살짝만 진하게
+  band.side = THREE.DoubleSide
   const skin = matte(SKIN)
   const ink = matte(INK)
-  const trim = matte(color.clone().multiplyScalar(0.7)) // 칼라·소매 끝
+  const trim = matte(color.clone().multiplyScalar(0.7)) // 소매 끝
   const hairMat = new THREE.MeshStandardMaterial({ color: HAIR, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
   const handSkin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })
   const nailMat = new THREE.MeshStandardMaterial({ color: '#f6c3b8', roughness: 0.7, metalness: 0 })
@@ -149,14 +154,14 @@ export function createAvatar(color: THREE.Color): Avatar {
     }
   }
 
-  // ── 몸: 어깨까지 한 덩어리인 맨투맨 ──
-  const torso = add(new THREE.BufferGeometry(), cloth)
+  // ── 몸: 둥근 목둘레 구멍이 있는 맨투맨. 모양은 setTorso에서 만듦 ──
+  const torso = new THREE.Mesh(new THREE.BufferGeometry(), [band, cloth])
+  torso.castShadow = true
+  torso.receiveShadow = true
+  group.add(torso)
   dynamic.push(torso)
-  const collarGeo = new THREE.TorusGeometry(COLLAR_R + 0.006, 0.01, 14, 40)
   const cuffGeo = new THREE.CylinderGeometry(0.0295, 0.0295, 0.026, 24)
-  fixed.push(collarGeo, cuffGeo)
-  const collar = add(collarGeo, trim)
-  collar.rotation.x = Math.PI / 2 + 0.16 // 앞이 살짝 낮게
+  fixed.push(cuffGeo)
   const neck = makeTube(skin, 4, [])
 
   // ── 머리와 머리카락: 한 묶음으로 같이 돎 ──
@@ -271,32 +276,67 @@ export function createAvatar(color: THREE.Color): Avatar {
     })
   }
 
-  // 몸통 모양은 어깨·골반이 눈에 띄게 움직였을 때만 다시 만듦
+  // 몸통 모양은 어깨·골반이 눈에 띄게 움직였을 때만 다시 만듦.
+  // 목둘레에서 어깨, 허리로 내려가는 둥근 고리들을 이어 붙임
   function setTorso(left: THREE.Vector3, right: THREE.Vector3, top: number) {
     const next = [left.x, left.y, left.z, right.x, right.y, right.z, hipMid.x, hipMid.y, top]
     if (next.every((v, i) => Math.abs(v - torsoShape[i]) < 0.004)) return
     torsoShape.set(next)
-    const width = left.distanceTo(right)
-    const at = (from: THREE.Vector3, x: number, y: number) => new THREE.Vector3(from.x + x * width, y, from.z)
+    const w = left.distanceTo(right)
+    const sy = shoulderMid.y
     const bottom = hipMid.y - 0.14
-    const chest = THREE.MathUtils.lerp(shoulderMid.y, bottom, 0.3)
-    // 목에서 어깨 끝으로 둥글게 내려가고, 허리로 갈수록 좁아짐
-    const end = SHOULDER_R * width
-    const shoulderY = (left.y + right.y) / 2
-    const slope = THREE.MathUtils.lerp(shoulderY + end, top, 0.6)
-    const balls: [THREE.Vector3, number][] = [
-      [left, end],
-      [right, end],
-    ]
-    for (const side of [-1, 1]) {
-      balls.push(
-        [at(shoulderMid, side * 0.13, top - 0.07 * width), 0.07 * width],
-        [at(shoulderMid, side * 0.3, slope - 0.09 * width), 0.09 * width],
-        [at(shoulderMid, side * 0.2, chest), 0.19 * width],
-        [at(hipMid, side * 0.2, bottom), 0.17 * width],
-      )
+    // [반너비, 높이, 반깊이]: 목에서 어깨 끝으로 둥글게 내려가고 허리로 갈수록 좁아짐
+    const profile = new THREE.CatmullRomCurve3(
+      [
+        [HOLE_R * w, top, HOLE_R * w],
+        [0.31 * w, top - 0.045 * w, 0.165 * w],
+        [0.5 * w, sy + 0.095 * w, 0.175 * w],
+        [0.61 * w, sy + 0.01 * w, 0.19 * w],
+        [0.625 * w, sy - 0.08 * w, 0.195 * w],
+        [0.55 * w, sy - 0.22 * w, 0.19 * w],
+        [0.45 * w, sy - 0.4 * w, 0.195 * w],
+        [0.39 * w, sy - 0.7 * w, 0.175 * w],
+        [0.4 * w, bottom, 0.175 * w],
+      ].map(([a, y, b]) => new THREE.Vector3(a, y, b)),
+      false,
+      'centripetal',
+    )
+    const length = profile.getLength()
+    const first = Math.min((BAND * w) / length, 0.2)
+    const stops = [0, first / 2, first, ...Array.from({ length: 30 }, (_, i) => first + ((1 - first) * (i + 1)) / 30)]
+    const tilt = (left.y - right.y) / (left.x - right.x || 1)
+    const position: number[] = []
+    const ring = new THREE.Vector3()
+    stops.forEach((u) => {
+      profile.getPointAt(Math.min(u, 1), ring)
+      const lower = THREE.MathUtils.smoothstep(u, 0, 0.35) // 아래로 갈수록 골반 중심, 살짝 각진 둥근 단면
+      const cx = THREE.MathUtils.lerp(shoulderMid.x, hipMid.x, u)
+      const cz = THREE.MathUtils.lerp(shoulderMid.z, hipMid.z, u)
+      const power = 1 - 0.18 * lower
+      for (let j = 0; j < AROUND; j++) {
+        const angle = (j / AROUND) * Math.PI * 2
+        const [c, s] = [Math.cos(angle), Math.sin(angle)]
+        const x = ring.x * Math.sign(c) * Math.abs(c) ** power
+        const dip = NECK_DIP * w * Math.max(s, 0) ** 2 * (1 - lower)
+        position.push(cx + x, ring.y + tilt * x * lower - dip, cz + ring.z * s)
+      }
+    })
+    const index: number[] = []
+    for (let r = 0; r < stops.length - 1; r++) {
+      for (let j = 0; j < AROUND; j++) {
+        const a = r * AROUND + j
+        const b = r * AROUND + ((j + 1) % AROUND)
+        index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND)
+      }
     }
-    replace(torso, blob(balls, BODY_DIRS))
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    const bandCount = 2 * AROUND * 6
+    geo.addGroup(0, bandCount, 0)
+    geo.addGroup(bandCount, index.length - bandCount, 1)
+    replace(torso, geo)
   }
 
   function update(f: KpFrame) {
@@ -312,9 +352,8 @@ export function createAvatar(color: THREE.Color): Avatar {
 
     // 머리: 크기와 높이는 어깨에서, 좌우·앞뒤와 방향은 귀(7·8)와 코에서
     const radius = (HEAD_DIAMETER / 2) * width
-    const top = shoulderMid.y + NECK_BASE * width // 목둘레
-    const collarTop = top - 0.004 + 0.01
-    const chinY = collarTop + NECK_SHOW * width
+    const top = shoulderMid.y + NECK_BASE * width // 목둘레 뒤쪽 높이
+    const chinY = top - (NECK_DIP - NECK_SHOW) * width
     earMid.addVectors(pose[7], pose[8]).multiplyScalar(0.5)
     headGroup.position.set(earMid.x, chinY + radius * HEAD_TALL, earMid.z)
     headGroup.scale.setScalar(radius / HEAD_R)
@@ -327,10 +366,13 @@ export function createAvatar(color: THREE.Color): Avatar {
 
     const shoulders = [11, 12].map((i) => pose[i].clone().setY(pose[i].y - SHOULDER_DROP * width))
     setTorso(shoulders[0], shoulders[1], top)
-    collar.position.set(shoulderMid.x, top - 0.004, shoulderMid.z + 0.004)
-    collar.scale.setScalar((NECK_R * width) / COLLAR_R)
+    // 목은 구멍 가운데를 곧게 지나 몸통 안으로 들어감
     neck.set(
-      [new THREE.Vector3(shoulderMid.x, top - 0.03, shoulderMid.z), new THREE.Vector3(head.x, chinY + radius * 0.35, head.z - radius * 0.15)],
+      [
+        new THREE.Vector3(shoulderMid.x, top - 0.12 * width, shoulderMid.z),
+        new THREE.Vector3(shoulderMid.x, top, shoulderMid.z),
+        new THREE.Vector3(head.x, chinY + radius * 0.35, head.z - radius * 0.15),
+      ],
       () => NECK_R * width,
     )
 
@@ -434,7 +476,7 @@ export function createAvatar(color: THREE.Color): Avatar {
     dispose() {
       for (const m of dynamic) m.geometry.dispose()
       for (const g of fixed) g.dispose()
-      for (const m of [cloth, skin, ink, trim, hairMat, handSkin, nailMat]) m.dispose()
+      for (const m of [cloth, band, skin, ink, trim, hairMat, handSkin, nailMat]) m.dispose()
     },
   }
 }

@@ -3,7 +3,7 @@
 // 현재 클립이 끝나기 150ms 전에 다음 영상으로 바꾼다.
 // 영상을 못 불러오면 그 단어 label을 크게 보여 주는 카드를 clip.durationMs 동안 대신 보여 준다.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { sessionActions, useSessionStore } from '../../store/session'
+import { NORMAL_SPEED, SLOW_SPEED, sessionActions, useSessionStore } from '../../store/session'
 import type { Clip } from '../../types/contract'
 import AvatarPlaceholder from '../common/AvatarPlaceholder'
 import styles from './SignPlayer.module.css'
@@ -59,6 +59,18 @@ export default function SignPlayer({ className, own }: { className?: string; own
   const video1 = useRef<HTMLVideoElement>(null)
   const [shown, setShown] = useState<Shown>(null)
 
+  // 재생 속도. 바뀌어도 처음부터 다시 재생하지 않음
+  const speed = useSessionStore((s) => (s.slow ? SLOW_SPEED : NORMAL_SPEED))
+  const speedRef = useRef(speed)
+  useEffect(() => {
+    speedRef.current = speed
+    for (const v of [video0.current, video1.current]) {
+      if (!v) continue
+      v.defaultPlaybackRate = speed // src를 새로 넣어도 유지
+      v.playbackRate = speed
+    }
+  }, [speed])
+
   useEffect(() => {
     const v0 = video0.current
     const v1 = video1.current
@@ -85,7 +97,7 @@ export default function SignPlayer({ className, own }: { className?: string; own
       vids[i % 2].pause()
       isCard = true
       setShown({ slot: i % 2, card: list[i].label })
-      timer = setTimeout(next, list[i].durationMs)
+      timer = setTimeout(next, list[i].durationMs / speedRef.current)
     }
 
     const show = (i: number) => {
@@ -132,7 +144,8 @@ export default function SignPlayer({ className, own }: { className?: string; own
     const poll = setInterval(() => {
       if (index < 0 || isCard || index + 1 >= list.length) return
       const v = vids[index % 2]
-      if (v.duration - v.currentTime <= SWITCH_EARLY_MS / 1000) next()
+      // 남은 시간은 영상 시간이라 속도를 곱해 실제 150ms에 맞춤
+      if (v.duration - v.currentTime <= (SWITCH_EARLY_MS / 1000) * speedRef.current) next()
     }, POLL_MS)
 
     preload(0)

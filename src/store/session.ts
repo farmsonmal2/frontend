@@ -112,6 +112,7 @@ export interface SessionState {
 
   turns: Turn[]
   summary: SummaryCardShowPayload | null
+  slow: boolean // "천천히 보기". 다음 상담이 시작되면 꺼짐
   error: ErrorBody | null
 
   // 공무원 화면
@@ -145,6 +146,7 @@ const initialState: SessionState = {
   pickedLabels: [],
   turns: [],
   summary: null,
+  slow: false,
   error: null,
   recog: { state: 'idle', handsInFrame: true },
   partial: null,
@@ -160,6 +162,9 @@ export const useSessionStore = create<SessionState>(() => initialState)
 const { setState: set, getState: get } = useSessionStore
 
 export const CONFIRMED_HOLD_MS = 2000
+// 수어 재생 속도 (아바타·영상 공통)
+export const NORMAL_SPEED = 0.8
+export const SLOW_SPEED = 0.6
 let confirmedTimer: ReturnType<typeof setTimeout> | undefined
 
 function clearConfirmedTimer() {
@@ -256,6 +261,7 @@ export const sessionActions = {
       pickedLabels: [],
       turns: [],
       summary: null,
+      slow: false,
       error: null,
       recog: { state: 'idle', handsInFrame: true },
       partial: null,
@@ -310,6 +316,10 @@ export const sessionActions = {
     if (!sign || sign.clips.length === 0) return
     if (phase !== 'idle' && phase !== 'playing') return
     set({ phase: 'playing', playIndex: 0, playRun: get().playRun + 1 })
+  },
+
+  toggleSlow() {
+    set({ slow: !get().slow })
   },
 
   // confirm.request
