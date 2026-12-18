@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSessionStore } from '../../store/session'
+import type { FeedbackRequest } from '../../types/contract'
+import { postFeedback } from '../../ws/socket'
 import { eulReul, maskSensitive } from '../common/format'
 import styles from './FeedbackPanel.module.css'
 
-// POST /api/feedback 연결은 개선 제안 단계(작업 순서 7)에서. 지금은 입력과 "같이 보내는 정보" 표시까지
-export default function FeedbackPanel({
-  open,
-  onClose,
-  onSend,
-}: {
-  open: boolean
-  onClose: () => void
-  onSend?: (text: string) => void
-}) {
+type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string }
+
+export default function FeedbackPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [text, setText] = useState('')
+  const [status, setStatus] = useState<Status>({ kind: 'idle' })
+  const sessionId = useSessionStore((s) => s.sessionId)
   const ref = useRef<HTMLTextAreaElement>(null)
   const log = useSessionStore((s) => s.log)
 
@@ -29,6 +26,23 @@ export default function FeedbackPanel({
     confirmedGlosses.length > 0
       ? `농인이 ${confirmedGlosses.map((g) => `${g}${eulReul(g)}`).join(', ')} 고름`
       : null
+
+  const send = async () => {
+    const body: FeedbackRequest = {
+      ...(sessionId ? { sessionId } : {}),
+      source: 'monitor_web',
+      text: text.trim(),
+      ...(lastDeaf ? { refs: { captionId: lastDeaf.id } } : {}),
+    }
+    setStatus({ kind: 'sending' })
+    try {
+      await postFeedback(body)
+      setText('')
+      setStatus({ kind: 'sent' })
+    } catch (e) {
+      setStatus({ kind: 'error', message: e instanceof Error ? e.message : '보내지 못했어요.' })
+    }
+  }
 
   return (
     <aside className={styles.panel} aria-label="개선 제안" hidden={!open}>
@@ -50,7 +64,10 @@ export default function FeedbackPanel({
         ref={ref}
         className={styles.input}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          if (status.kind === 'sent' || status.kind === 'error') setStatus({ kind: 'idle' })
+        }}
       />
 
       <section className={styles.attach} aria-label="같이 보내는 정보">
@@ -76,15 +93,25 @@ export default function FeedbackPanel({
         <button
           type="button"
           className={styles.send}
-          disabled={text.trim() === ''}
-          onClick={() => onSend?.(text.trim())}
+          disabled={text.trim() === '' || status.kind === 'sending'}
+          onClick={send}
         >
-          보내기
+          {status.kind === 'sending' ? '보내는 중' : '보내기'}
         </button>
         <button type="button" className={styles.cancel} onClick={onClose}>
           취소
         </button>
       </div>
+      {status.kind === 'sent' && (
+        <p className={styles.sent} role="status">
+          보냈어요
+        </p>
+      )}
+      {status.kind === 'error' && (
+        <p className={styles.failed} role="alert">
+          {status.message}
+        </p>
+      )}
       <p className={styles.foot}>보낸 제안은 관리 웹의 개선 제안에서 처리 상태를 볼 수 있어요.</p>
     </aside>
   )

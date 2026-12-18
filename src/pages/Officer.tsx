@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ConversationLog from '../components/officer/ConversationLog'
 import DevPanel from '../components/officer/DevPanel'
+import TestPanel from '../components/officer/TestPanel'
 import DocPanel from '../components/officer/DocPanel'
 import FeedbackPanel from '../components/officer/FeedbackPanel'
 import JournalView from '../components/officer/JournalView'
@@ -81,6 +82,7 @@ export default function Officer() {
         </div>
       )}
 
+      {dev && <TestPanel />}
       {dev && <DevPanel />}
     </div>
   )

@@ -1,0 +1,46 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 24px;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input {
+  min-height: 36px;
+  width: 280px;
+  padding: 0 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.btn {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  color: #fff;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  background: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+}

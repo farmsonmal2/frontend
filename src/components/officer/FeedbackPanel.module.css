@@ -131,3 +131,17 @@
   color: var(--ok);
   font-size: 13px;
 }
+
+.sent,
+.failed {
+  margin: 0;
+  font-weight: 500;
+}
+
+.sent {
+  color: var(--ok);
+}
+
+.failed {
+  color: #8a3b00;
+}

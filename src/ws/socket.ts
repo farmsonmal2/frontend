@@ -7,6 +7,7 @@ import {
   type ClientToServerEvents,
   type Envelope,
   type ErrorBody,
+  type FeedbackRequest,
   type ServerMessage,
 } from '../types/contract'
 import { handleMessage } from './handlers'
@@ -195,6 +196,25 @@ function open() {
     attempt += 1
     retryTimer = setTimeout(open, delay)
   }
+}
+
+/** POST {VITE_API_URL}/feedback. 202면 끝, 아니면 서버 message(없으면 HTTP 상태)로 오류. mock은 1초 뒤 성공 */
+export async function postFeedback(body: FeedbackRequest): Promise<void> {
+  if (conn?.mock) {
+    await new Promise((r) => setTimeout(r, 1000))
+    return
+  }
+  const base = import.meta.env.VITE_API_URL as string | undefined
+  if (!base) throw new Error('서버 주소(VITE_API_URL)가 설정되지 않았어요.')
+  const token = (import.meta.env.VITE_DEVICE_TOKEN_OFFICER as string | undefined) ?? ''
+  const res = await fetch(`${base.replace(/\/$/, '')}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Device-Token': token },
+    body: JSON.stringify(body),
+  })
+  if (res.status === 202) return
+  const err = (await res.json().catch(() => null)) as { message?: unknown } | null
+  throw new Error(typeof err?.message === 'string' ? err.message : `보내지 못했어요 (HTTP ${res.status})`)
 }
 
 export function connect(opts: ConnectOptions): void {
