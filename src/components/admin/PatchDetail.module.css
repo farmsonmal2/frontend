@@ -1,0 +1,169 @@
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.meta,
+.sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.h {
+  display: block;
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.card .meta + .h {
+  margin-top: 12px;
+}
+
+.quote {
+  padding: 12px 14px;
+  background: var(--paper);
+  border-radius: var(--radius);
+}
+
+.quote p {
+  margin: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.change {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.field {
+  margin: 2px 0 0;
+  font-weight: 500;
+}
+
+.key {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.need {
+  padding: 12px 14px;
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius);
+}
+
+.eval {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.eval dt {
+  color: var(--muted);
+}
+
+.eval dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.bad {
+  color: #8a3b00;
+}
+
+.pass {
+  margin: 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.fail {
+  margin: 0;
+  color: #8a3b00;
+  font-weight: 700;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+}
+
+.approve,
+.reject {
+  width: 100%;
+  min-height: var(--touch-min);
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.approve {
+  margin-top: 8px;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: #fff;
+}
+
+.reject {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.approve:disabled,
+.reject:disabled {
+  background: var(--line);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.reason {
+  width: 100%;
+  min-height: 72px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font: inherit;
+  resize: vertical;
+}
+
+.error {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 2px solid var(--warn);
+  border-radius: var(--radius);
+  color: #8a3b00;
+}

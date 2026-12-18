@@ -1,0 +1,48 @@
+.form {
+  width: 360px;
+  margin: 64px auto;
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.form input {
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.form button {
+  min-height: var(--touch-min);
+  margin-top: 8px;
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.form button:disabled {
+  background: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.error {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 2px solid var(--warn);
+  border-radius: var(--radius);
+  color: #8a3b00;
+}
