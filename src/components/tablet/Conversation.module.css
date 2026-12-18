@@ -1,0 +1,36 @@
+.panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.current {
+  flex: 1;
+  min-height: 0;
+}
+
+.label {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.text {
+  margin: 0;
+  font-size: var(--text-current);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.history {
+  margin: 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.turn {
+  line-height: 1.4;
+}

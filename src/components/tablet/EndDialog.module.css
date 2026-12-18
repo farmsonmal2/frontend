@@ -1,0 +1,41 @@
+.dialog {
+  padding: 32px 36px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgba(27, 36, 48, 0.55);
+}
+
+.title {
+  margin: 0 0 24px;
+  font-size: var(--text-confirm-title);
+}
+
+.actions {
+  display: flex;
+  gap: 14px;
+}
+
+.actions button {
+  flex: 1;
+  min-height: var(--touch-confirm);
+  padding: 0 28px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: var(--text-confirm-btn);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.end {
+  background: transparent;
+}
+
+.keep {
+  background: var(--ink);
+  color: var(--paper);
+}

@@ -33,7 +33,7 @@ export interface WordGuess {
 export interface Candidate {
   candId: string;
   gloss: string;
-  label: string;
+  label: string; // 태블릿에 보여 줄 쉬운 한국어
   clipUrl: string;
   thumbUrl: string;
   score: number;
@@ -41,7 +41,7 @@ export interface Candidate {
 export interface Clip {
   gloss: string;
   kind: ClipKind;
-  label: string;
+  label: string; // 수어 영상 아래 보여 줄 단어
   clipUrl: string;
   durationMs: number;
 }
