@@ -30,8 +30,8 @@ function path(u: number, keys: [number, P][]): P {
 // 기본 자세. 농인 본인의 오른쪽이 화면 왼쪽. 어깨 너비 320px = 화면의 25%
 const R_SHOULDER: P = [480, 380, -0.15]
 const L_SHOULDER: P = [800, 380, -0.15]
-const R_REST: P = [520, 600, -0.45]
-const L_REST: P = [760, 600, -0.45]
+const R_REST: P = [520, 560, -0.45]
+const L_REST: P = [760, 560, -0.45]
 
 const motions: Record<string, (u: number) => { r: P; l: P }> = {
   // 오른손을 가슴 앞으로 올렸다 내림
@@ -122,18 +122,20 @@ interface Shape {
   yaw: number // 손을 세로축으로 돌린 각(도). +면 엄지 쪽이 앞으로
 }
 
-const RELAXED: Shape = { curl: [0.2, 0.22, 0.25, 0.28], thumb: THUMB_FIST, bend: 0.15, yaw: 15 }
+// yaw: 팔뚝 축 회전(도). 0 손바닥이 앞, -90 손바닥이 몸 안쪽(중립), -180 손등이 앞
+const NEUTRAL = -90
+const RELAXED: Shape = { curl: [0.2, 0.22, 0.25, 0.28], thumb: THUMB_FIST, bend: 0.15, yaw: NEUTRAL }
 const OPEN: Shape = { curl: [0, 0, 0, 0], thumb: THUMB_OPEN, bend: 0, yaw: 0 }
-const FIST: Shape = { curl: [1, 1, 1, 1], thumb: THUMB_FIST, bend: 1, yaw: 20 }
+const FIST: Shape = { curl: [1, 1, 1, 1], thumb: THUMB_FIST, bend: 1, yaw: 0 }
 const POINT: Shape = { ...FIST, curl: [0, 1, 1, 1] }
 // 손바닥 오므리기: 손끝을 모음
-const CUP: Shape = { curl: [0.55, 0.55, 0.55, 0.55], thumb: THUMB_FIST, bend: 0.6, yaw: 35 }
+const CUP: Shape = { curl: [0.55, 0.55, 0.55, 0.55], thumb: THUMB_FIST, bend: 0.6, yaw: 0 }
 const PINCH_INDEX = 0.6
 const PINCH: Shape = {
   curl: [PINCH_INDEX, 0.95, 0.95, 0.95],
   thumb: reach(finger(FINGERS[0], PINCH_INDEX)[3]),
   bend: 1,
-  yaw: 35,
+  yaw: -45, // 집는 모양이 보이게 비스듬히
 }
 
 function mixShape(a: Shape, b: Shape, t: number): Shape {
@@ -142,7 +144,7 @@ function mixShape(a: Shape, b: Shape, t: number): Shape {
     // 엄지 목표 방향과 정도를 함께 옮김
     thumb: a.thumb.map((v, k) => mix(v, b.thumb[k], t)),
     bend: a.bend + (b.bend - a.bend) * t,
-    yaw: a.yaw + (b.yaw - a.yaw) * t,
+    yaw: a.yaw + (b.yaw - a.yaw) * smooth(t), // 회전은 천천히 시작하고 멈춤
   }
 }
 
@@ -156,28 +158,32 @@ function shapePath(u: number, keys: [number, Shape][]): Shape {
   return keys[keys.length - 1][1]
 }
 
-// 손등이 보는 사람 쪽: 손가락 축으로 반 바퀴 더 돌림. 굽힘은 그대로 손바닥 쪽
-const back = (s: Shape): Shape => ({ ...s, yaw: s.yaw + 180 })
+// 손등이 보는 사람 쪽: 중립에서 반대로 90도
+const back = (s: Shape): Shape => ({ ...s, yaw: -180 })
 
-// MediaPipe 순서 21점. side: 1 오른손, -1 왼손. yaw 0이면 손바닥이 앞, 손가락은 몸 가운데 위쪽
-function hand(wrist: P, side: 1 | -1, shape: Shape): P[] {
-  const dx = 0.5 * side
-  const dy = -Math.sqrt(1 - dx * dx)
+// 깊이(pose z) 1이 아바타에서 차지하는 길이를 px로 (배율 0.4 × 화면 높이)
+const Z_PX = 0.4 * H
+const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+// MediaPipe 순서 21점. side: 1 오른손, -1 왼손
+function hand(wrist: P, from: P, side: 1 | -1, shape: Shape): P[] {
+  // 손가락 축 = 팔꿈치 → 손목
+  const along = unit([wrist[0] - from[0], wrist[1] - from[1], (wrist[2] - from[2]) * Z_PX])
+  // yaw 0의 손바닥 방향: 카메라 쪽(-z)에서 팔뚝 성분을 뺌
+  const front = unit([along[0] * along[2], along[1] * along[2], along[2] * along[2] - 1])
+  const thumbSide = cross(along, front).map((v) => v * side)
   const yaw = (shape.yaw * Math.PI) / 180
   const local: V[] = [
     [0, 0, 0],
     ...thumb(shape.thumb, shape.bend),
     ...FINGERS.flatMap((f, i) => finger(f, shape.curl[i])),
   ]
-  return local.map(([s0, a, n0]) => {
+  return local.map(([s0, a0, n0]) => {
     const s = (s0 * Math.cos(yaw) - n0 * Math.sin(yaw)) * HAND_SCALE
     const n = (s0 * Math.sin(yaw) + n0 * Math.cos(yaw)) * HAND_SCALE
-    const along = a * HAND_SCALE
-    return [
-      wrist[0] + dx * along - dy * s * side,
-      wrist[1] + dy * along + dx * s * side,
-      -n / W, // 손 z는 손목 기준, x와 같은 단위
-    ]
+    const a = a0 * HAND_SCALE
+    const at = (k: number) => thumbSide[k] * s + along[k] * a + front[k] * n
+    return [wrist[0] + at(0), wrist[1] + at(1), at(2) / W] // 손 z는 손목 기준, x와 같은 단위
   })
 }
 
@@ -185,30 +191,31 @@ function hand(wrist: P, side: 1 | -1, shape: Shape): P[] {
 const shapes: Record<string, (u: number) => { r: Shape; l: Shape }> = {
   // 주먹 → 검지만 펴기 (손등)
   신분증: (u) => ({
-    r: shapePath(u, [[0, RELAXED], [0.22, back(FIST)], [0.42, back(FIST)], [0.64, back(POINT)], [0.8, back(POINT)], [1, RELAXED]]),
+    r: shapePath(u, [[0, RELAXED], [0.31, back(FIST)], [0.42, back(FIST)], [0.6, back(POINT)], [0.69, back(POINT)], [1, RELAXED]]),
     l: RELAXED,
   }),
   // 손바닥 폈다 오므리기
   통장: (u) => {
-    const s = shapePath(u, [[0, RELAXED], [0.18, OPEN], [0.3, OPEN], [0.52, CUP], [0.6, CUP], [0.78, OPEN], [1, RELAXED]])
+    const s = shapePath(u, [[0, RELAXED], [0.31, OPEN], [0.38, OPEN], [0.52, CUP], [0.58, CUP], [0.69, OPEN], [1, RELAXED]])
     return { r: s, l: s }
   },
   // 엄지와 검지로 집기
   사본: (u) => ({
-    r: shapePath(u, [[0, RELAXED], [0.25, PINCH], [0.8, PINCH], [1, RELAXED]]),
+    r: shapePath(u, [[0, RELAXED], [0.31, PINCH], [0.69, PINCH], [1, RELAXED]]),
     l: RELAXED,
   }),
   // 다섯 손가락 폈다 쥐기 (손등)
   가져오다: (u) => {
-    const s = shapePath(u, [[0, RELAXED], [0.22, back(OPEN)], [0.4, back(OPEN)], [0.68, back(FIST)], [0.8, back(FIST)], [1, RELAXED]])
+    const s = shapePath(u, [[0, RELAXED], [0.31, back(OPEN)], [0.38, back(OPEN)], [0.6, back(FIST)], [0.69, back(FIST)], [1, RELAXED]])
     return { r: s, l: s }
   },
 }
 
+// 팔꿈치는 손목보다 아래·바깥, 깊이는 손목을 따라가 팔뚝이 화면을 향해 눕지 않게
 const elbow = (s: P, w: P, side: 1 | -1): P => [
-  (s[0] + w[0]) / 2 - 60 * side,
-  Math.max(s[1] + 140, (s[1] + w[1]) / 2 + 60),
-  (s[2] + w[2]) / 2,
+  s[0] - 55 * side,
+  Math.min(Math.max(w[1] + 120, s[1] + 170), s[1] + 260),
+  w[2] + 0.12,
 ]
 
 // Pose 0~24
@@ -263,8 +270,8 @@ for (const [gloss, motion] of Object.entries(motions)) {
       frameW: W,
       frameH: H,
       handsVisible: true,
-      lh: flat(hand(l, -1, shape.l)),
-      rh: flat(hand(r, 1, shape.r)),
+      lh: flat(hand(l, elbow(L_SHOULDER, l, -1), -1, shape.l)),
+      rh: flat(hand(r, elbow(R_SHOULDER, r, 1), 1, shape.r)),
       pose: flat(pose(r, l)),
       face: flat(face()),
     }

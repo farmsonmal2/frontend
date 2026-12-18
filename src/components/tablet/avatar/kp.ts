@@ -1,4 +1,5 @@
 // .kp.json 읽기, 프레임 보간, 파일 이어 붙이기
+import * as THREE from 'three'
 import type { KpFrame } from '../../../types/contract'
 
 export interface KpRecording {
@@ -28,11 +29,44 @@ function lerpArray(a: number[] | undefined, b: number[] | undefined, t: number):
   return a.map((v, i) => v + (b[i] - v) * t)
 }
 
+// 손은 손목 위치 + 손 방향 + 손 안쪽 모양으로 나눔.
+// 점마다 직선 보간하면 손이 뒤집힐 때 중간에서 납작해짐
+function splitHand(hand: number[], aspect: number) {
+  // 손 z는 x와 같은 단위라 x와 z에 화면 비율을 곱해 길이를 맞춤
+  const points = Array.from({ length: 21 }, (_, i) =>
+    new THREE.Vector3(hand[i * 3] * aspect, hand[i * 3 + 1], hand[i * 3 + 2] * aspect),
+  )
+  const wrist = points[0].clone()
+  const x = points[5].clone().sub(wrist).normalize()
+  const normal = x.clone().cross(points[17].clone().sub(wrist)).normalize()
+  if (normal.lengthSq() < 0.5) return null // 세 점이 한 줄이면 방향을 정할 수 없음
+  const basis = new THREE.Matrix4().makeBasis(x, normal.clone().cross(x), normal)
+  const turn = new THREE.Quaternion().setFromRotationMatrix(basis)
+  const inverse = turn.clone().invert()
+  return { wrist, turn, shape: points.map((p) => p.sub(wrist).applyQuaternion(inverse)) }
+}
+
+function lerpHand(a: KpFrame, b: KpFrame, side: 'lh' | 'rh', t: number): number[] | undefined {
+  const from = a[side]
+  const to = b[side]
+  if (!from || !to) return lerpArray(from, to, t)
+  const aspect = a.frameW / a.frameH
+  const p = splitHand(from, aspect)
+  const q = splitHand(to, b.frameW / b.frameH)
+  if (!p || !q) return lerpArray(from, to, t)
+  const wrist = p.wrist.lerp(q.wrist, t)
+  const turn = p.turn.slerp(q.turn, t)
+  return p.shape.flatMap((v, i) => {
+    const point = v.lerp(q.shape[i], t).applyQuaternion(turn).add(wrist)
+    return [point.x / aspect, point.y, point.z / aspect]
+  })
+}
+
 export function lerpFrame(a: KpFrame, b: KpFrame, t: number): KpFrame {
   return {
     ...a,
-    lh: lerpArray(a.lh, b.lh, t),
-    rh: lerpArray(a.rh, b.rh, t),
+    lh: lerpHand(a, b, 'lh', t),
+    rh: lerpHand(a, b, 'rh', t),
     pose: lerpArray(a.pose, b.pose, t)!,
     face: lerpArray(a.face, b.face, t),
   }
