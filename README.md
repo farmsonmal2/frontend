@@ -1,32 +1,59 @@
-# React + TypeScript + Vite
+🏆 **2026년 동국대-한국사회보장정보원 파밍톤(FARMing-thon) 대상(한국사회보장정보원 원장상)**
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+# 손말 화면
 
-Currently, two official plugins are available:
+손말은 주민센터 같은 복지 창구에서 농인과 공무원이 통역사 없이도 대화할 수 있게 돕는 쌍방향 수어 통역 서비스입니다. 급여 이름처럼 잘못 전달되면 안 되는 말은 농인에게 한 번 더 확인한 뒤 전달합니다.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+이 저장소에는 공무원과 농인, 관리자가 쓰는 화면이 들어 있습니다. 서비스를 만든 이유와 통역 서버, 수어 인식 모델은 [backend 저장소](https://github.com/farmsonmal2/backend)에서 볼 수 있습니다.
 
-## React Compiler
+## 누가 어떤 화면을 쓰나요
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 농인이 보는 태블릿
 
-## Expanding the Oxlint configuration
+공무원이 말하면 3D 아바타가 수어로 보여 주고, 쉬운 한국어 자막도 함께 띄웁니다. 놓친 부분은 다시 보거나 천천히 볼 수 있습니다.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+중요한 단어가 나오면 "방금 한 수어, 이 뜻이 맞나요?"라고 묻습니다. 농인은 후보의 수어를 확인하고 맞는 뜻을 고르며, 맞는 것이 없으면 다시 할 수 있습니다. 상담이 끝나면 오늘 상담의 요약을 보여 줍니다.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+### 공무원이 보는 PC
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+농인의 수어가 문장으로 바뀌어 대화창에 나타나고, 농인이 직접 확인한 단어에는 따로 표시가 붙습니다. 상담에 필요한 서류는 옆에 카드로 뜨고, 상담을 마치면 상담일지 초안을 볼 수 있습니다.
+
+쓰다가 불편한 점이 있으면 그 자리에서 평소 말로 적어 보낼 수 있습니다.
+
+### 관리자가 보는 웹
+
+공무원이 보낸 의견은 AI가 만든 변경안으로 정리되어 올라옵니다. 관리자는 시험 결과를 확인한 뒤 승인하거나 반려하고, 적용한 뒤에도 이전 버전으로 되돌릴 수 있습니다.
+
+## 무엇에 신경 썼나요
+
+**농인이 직접 확인하고 결정합니다.** 후보를 글자로만 보여 주지 않고 수어로도 보여 줘서, 한글이 익숙하지 않아도 뜻을 고를 수 있게 했습니다.
+
+**색의 뜻을 하나로 정했습니다.** 노란색은 되묻기와 그 결과에만 씁니다. 확인이 필요한 순간이 다른 안내나 경고에 묻히지 않게 하기 위해서입니다.
+
+**수어는 손 모양이 정확해야 합니다.** 녹화한 좌표를 그대로 쓰면 카메라 잡음 때문에 손 모양이 깨졌습니다. 그래서 손의 이동 경로는 녹화 데이터를, 손 모양과 동작은 한국수어사전의 설명을 기준으로 다듬었습니다.
+
+## 지금은 여기까지 왔습니다
+
+시연에 필요한 단어를 중심으로 만든 시제품입니다. 아바타의 수어는 앞으로 농인과 통역사의 검수가 필요합니다.
+
+앞으로 검수를 받으며 표현할 수 있는 수어를 늘려 갈 계획입니다.
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [기획안](https://github.com/farmsonmal2/backend/blob/main/docs/파밍톤_기획안_2조.pdf) | 문제 정의와 전체 구조 |
+| [기능과 화면 구성](https://github.com/farmsonmal2/backend/blob/main/docs/손말_기능과_화면구성.pdf) | 공무원, 농인, 관리자 화면 |
+| [API 명세서](https://github.com/farmsonmal2/backend/blob/main/docs/손말_API_명세서_v1.1.pdf) | 화면과 서버 사이의 통신 규약 |
+| [시연 시나리오](https://github.com/farmsonmal2/backend/blob/main/docs/demo-scenario.md) | 주민센터와 병원 상담 대본 |
+
+## 만든 사람들
+
+| 이름 | 맡은 일 |
+|---|---|
+| 신유진 | 되묻기 판단, Skill, 복지 정보 조회 |
+| 정유현 | 실시간 통역 서버 |
+| 한지예 | 좌표 추출, 수어 인식 모델 |
+| 김소윤 | 공무원·태블릿·관리 화면 |
+
+화면은 React, TypeScript, three.js, MediaPipe로 만들었습니다. 수어 동작은 국립국어원 한국수어사전을 참고했습니다.
